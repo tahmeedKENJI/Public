@@ -103,7 +103,7 @@ def fig6(res, mobile_ids=(4, 5)):
                 linestyle=[":", "-."][j])
     ax.set(xlabel="Time slot index", ylabel="Total achievable rate (bps/Hz)", ylim=(0, None),
            title="Fig. 6 - network rate with / without direction planning (DP)")
-    ax.legend(fontsize=8, loc="lower right")
+    ax.legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1.0))
     return _save(fig, "fig6_direction_planning")
 
 
