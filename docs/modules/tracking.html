@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tracking/ — what the UAV knows</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <a href="../guide/architecture.html">Architecture</a> › <strong>tracking</strong> &nbsp; | <a href="config.html">config</a><a href="models.html">models</a><a href="optimization.html">optimization</a><a href="simulation.html">simulation</a><a href="plotting.html">plotting</a><a href="../api/isac_uav/tracking.html">API</a></header>
 <main>
 <h1><code>isac_uav/tracking/</code>: what each UAV knows about each user</h1>
 <p class="sub">Paper Sec. II-B and II-C, eqs. (11), (13)–(14), (25)–(42). Turns noisy measurements into a prediction plus its uncertainty, and the uncertainty into a set of directions the beam must cover.</p>
 
-<h2><code>evolution.py</code>: two state-space models with one interface</h2>
+<h2 id="evolution-py-two-state-space-models-with-one-interface"><code>evolution.py</code>: two state-space models with one interface</h2>
 <p>The paper uses a different state for users seen from a static UAV and from a mobile one. Both models expose the same
 methods, so the EKF never needs to know which one it runs.</p>
 <table>
@@ -27,7 +28,7 @@ methods, so the EKF never needs to know which one it runs.</p>
 <p><code>numerical_jacobian</code> computes the Jacobians G (30) and H by central differences. The paper only says “the
 Jacobians should be calculated”; numerical ones avoid hand-derivation errors and are checked by the tests.</p>
 
-<h2><code>ekf.py</code>: <code>UserTracker</code>, the life of one user's estimate</h2>
+<h2 id="ekf-py-usertracker-the-life-of-one-user-s-estimate"><code>ekf.py</code>: <code>UserTracker</code>, the life of one user's estimate</h2>
 <div class="flow">measurement #1  ── eq. (25) ──►  position only; velocity unknown (P_v = init_sigma_v², P_φv = π²)
                                 prediction = "stays put" + accumulated Q
 measurement #2  ── eq. (26) ──►  heading φ_v from the two positions; speed from Doppler [ASSUMED]
@@ -45,7 +46,7 @@ measurement #3+ ── EKF ───────►  predict  e = g(e),  P = G P
 relative to the UAV that measured it (the “anchor”), so it must be converted, or the next prediction would be in the
 wrong coordinates. The paper does not discuss this step; it is forced by the state definition.</div>
 
-<h2><code>beam_coverage.py</code>: from covariance to coverage set</h2>
+<h2 id="beam-coverage-py-from-covariance-to-coverage-set"><code>beam_coverage.py</code>: from covariance to coverage set</h2>
 <table>
 <tr><th>Function</th><th>Paper</th><th>Does</th></tr>
 <tr><td><code>chi2_quantile(p)</code></td><td>(35)</td><td>κ = χ²<sub>2</sub>(p); 9.21 for p = 0.99</td></tr>
@@ -57,7 +58,7 @@ wrong coordinates. The paper does not discuss this step; it is forced by the sta
 a<sup>H</sup>(o) W a(o) + B tr(W) ≥ a<sup>H</sup>(c) W a(c). The gain anywhere in the ellipse must be within B·tr(W) of the gain at
 the predicted centre.</p>
 
-<h2>Try it</h2>
+<h2 id="try-it">Try it</h2>
 <pre><code>python -m isac_uav track                 # the Fig. 7 user over 5 slots
 python -m isac_uav coverage --sigma 0.3  # a well-tracked user: a handful of points
 python -m isac_uav coverage --sigma 3    # a poorly-tracked user: hundreds of points</code></pre>

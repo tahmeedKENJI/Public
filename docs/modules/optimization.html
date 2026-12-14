@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>optimization/ — what the network decides</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <a href="../guide/architecture.html">Architecture</a> › <strong>optimization</strong> &nbsp; | <a href="config.html">config</a><a href="models.html">models</a><a href="tracking.html">tracking</a><a href="simulation.html">simulation</a><a href="plotting.html">plotting</a><a href="../api/isac_uav/optimization.html">API</a></header>
 <main>
 <h1><code>isac_uav/optimization/</code>: what the network decides</h1>
 <p class="sub">Paper Sec. III and IV, eqs. (43)–(57), Algorithms 1 and 2. Problem (45) is split into three sub-problems, one file each.</p>
 
-<h2>How (45) is split</h2>
+<h2 id="how-45-is-split">How (45) is split</h2>
 <table>
 <tr><th>Decision</th><th>Paper</th><th>File</th><th>Decided by</th></tr>
 <tr><td>beamforming matrices W<sub>u,k</sub></td><td>Sec. IV-A, Alg. 1</td><td><code>sca_irm.py</code></td><td>each UAV, in parallel</td></tr>
@@ -20,7 +21,7 @@
 <tr><td>mobile UAV direction</td><td>Sec. IV-C</td><td><code>direction.py</code></td><td>each mobile UAV</td></tr>
 </table>
 
-<h2><code>sca_irm.py</code>: Algorithm 1</h2>
+<h2 id="sca-irm-py-algorithm-1"><code>sca_irm.py</code>: Algorithm 1</h2>
 <h3>The problem one UAV solves</h3>
 <p>Maximise Σ<sub>k</sub> log<sub>2</sub>(1 + SINR<sub>k</sub>) over W<sub>1..K</sub> ⪰ 0 subject to:</p>
 <ul>
@@ -79,7 +80,7 @@ linearisation point in (55). See <a href="../guide/assumptions.html">assumptions
 <tr><td><code>cfg</code></td><td>plain dict of solver settings (so the job can be sent to another process)</td></tr>
 </table>
 
-<h2><code>coalition.py</code>: Algorithm 2</h2>
+<h2 id="coalition-py-algorithm-2"><code>coalition.py</code>: Algorithm 2</h2>
 <table>
 <tr><th>Function</th><th>Paper</th><th>Does</th></tr>
 <tr><td><code>initial_preference</code></td><td>Sec. IV-B, first paragraph</td><td>Each user picks the nearest active UAV within 100 m. While a UAV has more than K<sub>max</sub> users, its farthest user moves to the next-nearest UAV with room, or is left unconnected.</td></tr>
@@ -91,7 +92,7 @@ linearisation point in (55). See <a href="../guide/assumptions.html">assumptions
 <p>Each switch strictly increases the total rate, and the number of assignments is finite, so the game always stops at a
 stable point. That is the paper's convergence argument.</p>
 
-<h2><code>direction.py</code>: mobile UAV planning</h2>
+<h2 id="direction-py-mobile-uav-planning"><code>direction.py</code>: mobile UAV planning</h2>
 <ul>
 <li><code>plan_targets</code>:
   <ul>
@@ -105,7 +106,7 @@ stable point. That is the paper's convergence argument.</p>
     mobile model (37) needs.</li>
 </ul>
 
-<h2>Try it</h2>
+<h2 id="try-it">Try it</h2>
 <pre><code>python -m isac_uav beam               # Alg. 1, 3 users, prints iterations, B, rank, rates
 python -m isac_uav beam --sigma 2     # wider ellipses: larger B, lower rate
 python -m isac_uav load --kmax 2      # Alg. 2 with a tight load limit

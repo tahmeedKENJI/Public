@@ -330,6 +330,8 @@ def cmd_docs(args):
                     if ROOT in s:
                         open(p, "w", encoding="utf-8").write(s.replace(ROOT, "&lt;repository root&gt;"))
         print(f"API reference written to {os.path.relpath(out, os.getcwd())}/ ; open docs/index.html")
+        import runpy                                     # then the sidebar tree of the hand-written pages
+        runpy.run_path(os.path.join(ROOT, "scripts", "build_docs.py"))["build"]()
     sys.exit(rc)
 
 
@@ -388,7 +390,7 @@ def build_parser():
     sp.add_argument("names", nargs="+", choices=names)
     add("test", cmd_test, "run the unit tests")
     add("notebook", cmd_notebook, "execute replication.ipynb in place")
-    add("docs", cmd_docs, "regenerate the API reference (docs/api) with pdoc")
+    add("docs", cmd_docs, "regenerate the API reference (docs/api) and the docs sidebar")
     return p
 
 

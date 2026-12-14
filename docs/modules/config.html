@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>config.py — parameters</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <a href="../guide/architecture.html">Architecture</a> › <strong>config</strong> &nbsp; | <a href="models.html">models</a><a href="tracking.html">tracking</a><a href="optimization.html">optimization</a><a href="simulation.html">simulation</a><a href="plotting.html">plotting</a><a href="../api/isac_uav/config.html">API</a></header>
 <main>
 <h1><code>isac_uav/config.py</code></h1>
 <p class="sub">Table III and Sec. V of the paper as one frozen dataclass, <code>SimConfig</code>.</p>
 
-<h2>How it is used</h2>
+<h2 id="how-it-is-used">How it is used</h2>
 <pre><code>from isac_uav.config import SimConfig
 cfg = SimConfig()                 # the paper's defaults
 cfg8 = cfg.with_(Mx=8, My=8)      # a modified copy (the dataclass is frozen: no accidental edits)
@@ -20,7 +21,7 @@ cfg.P_tmax, cfg.noise, cfg.wavelength, cfg.M     # derived values in SI units</c
 <p>Every function that needs a parameter receives <code>cfg</code> (or the specific numbers) as an argument; nothing
 reads a global. Two runs with different configs therefore cannot interfere, even in parallel processes.</p>
 
-<h2>Parameters from the paper</h2>
+<h2 id="parameters-from-the-paper">Parameters from the paper</h2>
 <table>
 <tr><th>Field</th><th>Value</th><th>Paper</th><th>Meaning</th></tr>
 <tr><td><code>P_tmax_dbm</code></td><td>30 dBm (1 W)</td><td>Table III</td><td>max transmit power per UAV, (45a)</td></tr>
@@ -43,7 +44,7 @@ reads a global. Two runs with different configs therefore cannot interfere, even
 <p>The full list with assumed values is on the <a href="../guide/assumptions.html">assumptions page</a>, and
 <code>python -m isac_uav params</code> prints the live values.</p>
 
-<h2>Derived quantities</h2>
+<h2 id="derived-quantities">Derived quantities</h2>
 <table>
 <tr><th>Property</th><th>Formula</th></tr>
 <tr><td><code>M</code></td><td>M<sub>x</sub>·M<sub>y</sub> (= M<sub>t</sub> = M<sub>r</sub>)</td></tr>

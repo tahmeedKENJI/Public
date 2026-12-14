@@ -1,0 +1,24 @@
+{
+  "title": "ISAC multi-UAV replication",
+  "groups": [
+    {"title": "Overview", "pages": [{"file": "index.html", "label": "Home"}]},
+    {"title": "Guides", "pages": [
+      "guide/architecture.html",
+      "guide/execution-flow.html",
+      "guide/reading-guide.html",
+      "guide/cli.html",
+      "guide/tools.html",
+      "guide/assumptions.html",
+      "guide/results.html"
+    ]},
+    {"title": "Packages", "pages": [
+      "modules/config.html",
+      "modules/models.html",
+      "modules/tracking.html",
+      "modules/optimization.html",
+      "modules/simulation.html",
+      "modules/plotting.html"
+    ]},
+    {"title": "API reference", "api_index": "api/isac_uav.html", "api_dir": "api/isac_uav"}
+  ]
+}

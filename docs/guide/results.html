@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Results vs the paper</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <strong>Results</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="execution-flow.html">Execution flow</a><a href="reading-guide.html">Reading guide</a><a href="cli.html">CLI</a><a href="tools.html">Tools</a><a href="assumptions.html">Assumptions</a></header>
 <main>
 <h1>Results vs the paper</h1>
 <p class="sub">Seven figures, compared claim by claim. The images are the committed files in <code>results/figures/</code>.</p>
@@ -16,7 +17,7 @@
 exact curves: several inputs are unspecified (see <a href="assumptions.html">assumptions</a>), and the Monte-Carlo
 counts are reduced. “Matches” here means the paper's qualitative claim holds and the numbers are in the same range.</div>
 
-<h2>Summary</h2>
+<h2 id="summary">Summary</h2>
 <table>
 <tr><th>Figure</th><th>Verdict</th><th>Run (logged wall time on 4 cores; three runs shared the cores, so each alone is faster)</th></tr>
 <tr><td>Fig. 7: confidence ellipses</td><td>matches</td><td><code>experiment fig7</code> (~1 min)</td></tr>
@@ -28,20 +29,20 @@ counts are reduced. “Matches” here means the paper's qualitative claim holds
 <tr><td>Fig. 3: load snapshots</td><td>matches qualitatively</td><td><code>experiment fig3</code> (~8 min)</td></tr>
 </table>
 
-<h2>Fig. 7: confidence ellipses of the predicted direction</h2>
+<h2 id="fig-7-confidence-ellipses-of-the-predicted-direction">Fig. 7: confidence ellipses of the predicted direction</h2>
 <figure><img src="../../results/figures/fig7_confidence_ellipses.png" alt="Fig. 7 replication"><figcaption>(a) shrinking over slots, (b) vs confidence level, (c) proposed vs feedback-based.</figcaption></figure>
 <p><strong>Paper:</strong> the 99 % ellipse is ≈ 0.1 rad after slot 1, shrinks each slot, and is within 1° by n = 4;
 feedback-based ellipses are much larger.<br>
 <strong>Here:</strong> semi-axes 0.116 → 0.032 → 0.017 → 0.013 rad (0.77°); feedback-based axes ≈ 3.2× larger
 (≈ 10× the area). Slot 1 is calibrated through N<sub>sam</sub>; slots 2–4 are predictions from the model.</p>
 
-<h2>Fig. 9: beampatterns for a wide vs a narrow ellipse</h2>
+<h2 id="fig-9-beampatterns-for-a-wide-vs-a-narrow-ellipse">Fig. 9: beampatterns for a wide vs a narrow ellipse</h2>
 <figure><img src="../../results/figures/fig9_beampattern.png" alt="Fig. 9 replication"></figure>
 <p><strong>Paper:</strong> gain at the user is −9.77 dB with the slot-1 beam and −0.13 dB with the slot-3 beam.<br>
 <strong>Here:</strong> −3.8 dB vs −0.01 dB. The beam does widen for the wide ellipse, but less than in the paper. How
 wide it gets is set by B<sub>k</sub>, which the paper does not specify.</p>
 
-<h2>Fig. 8: sum rate vs slot for different array sizes</h2>
+<h2 id="fig-8-sum-rate-vs-slot-for-different-array-sizes">Fig. 8: sum rate vs slot for different array sizes</h2>
 <figure><img src="../../results/figures/fig8_array_size.png" alt="Fig. 8 replication"></figure>
 <table>
 <tr><th></th><th>8×8</th><th>6×6</th><th>4×4</th><th>feedback 6×6</th></tr>
@@ -52,7 +53,7 @@ wide it gets is set by B<sub>k</sub>, which the paper does not specify.</p>
 Its 10× worse sensing makes the ellipses ≈ 3× wider, and the coverage constraint then forces wider, weaker beams. The
 paper describes the benchmark only in words.</p>
 
-<h2>Fig. 6: with vs without direction planning</h2>
+<h2 id="fig-6-with-vs-without-direction-planning">Fig. 6: with vs without direction planning</h2>
 <figure><img src="../../results/figures/fig6_direction_planning.png" alt="Fig. 6 replication"></figure>
 <p><strong>Paper:</strong> rate dips in every omni slot; direction planning (DP) is better than no DP; without DP all
 users are connected one frame later.<br>
@@ -69,7 +70,7 @@ means: 97.8 with DP, 100.8 without).</p>
     interference-limited: SINR ≤ 1/(K<sub>u</sub>−1).</li>
 </ul></div>
 
-<h2>Fig. 4: sum rate vs number of users</h2>
+<h2 id="fig-4-sum-rate-vs-number-of-users">Fig. 4: sum rate vs number of users</h2>
 <figure><img src="../../results/figures/fig4_rate_vs_users.png" alt="Fig. 4 replication"></figure>
 <p><strong>Paper:</strong> dynamic K<sub>max</sub>=8 &gt; dynamic K<sub>max</sub>=4 &gt; fixed load &gt; feedback-based;
 K<sub>max</sub>=2 saturates.<br>
@@ -77,7 +78,7 @@ K<sub>max</sub>=2 saturates.<br>
 feedback-based. With at most 18 users on 6 UAVs, our coalition game never puts more than 4 users on one UAV, so the
 K<sub>max</sub>=8 capacity is never used. Each point is a single user drop, hence the noise.</p>
 
-<h2>Fig. 5: CCDF of the per-user rate (16 users)</h2>
+<h2 id="fig-5-ccdf-of-the-per-user-rate-16-users">Fig. 5: CCDF of the per-user rate (16 users)</h2>
 <figure><img src="../../results/figures/fig5_ccdf.png" alt="Fig. 5 replication"></figure>
 <p><strong>Here:</strong></p>
 <ul>
@@ -88,7 +89,7 @@ K<sub>max</sub>=8 capacity is never used. Each point is a single user drop, henc
 </ul>
 <p>All four are the paper's claims. The curves use 80 user samples (5 drops × 16 users) against the paper's 200 runs.</p>
 
-<h2>Fig. 3: load before and after optimisation</h2>
+<h2 id="fig-3-load-before-and-after-optimisation">Fig. 3: load before and after optimisation</h2>
 <figure><img src="../../results/figures/fig3_load_change.png" alt="Fig. 3 replication"></figure>
 <p>Eight users are unconnected in slot 1 (nearest-UAV rule, static UAVs only). None are unconnected in slot 2, after
 the coalition game with the mobile UAVs, and the loads are balanced by slot 20. The mobile UAVs move only ≈ 6 m in this

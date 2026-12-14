@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Execution flow</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <strong>Execution flow</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="reading-guide.html">Reading guide</a><a href="cli.html">CLI</a><a href="tools.html">Tools</a><a href="assumptions.html">Assumptions</a><a href="results.html">Results</a></header>
 <main>
 <h1>Execution flow</h1>
 <p class="sub">Where it starts, and how to follow one figure all the way down to one convex solve.</p>
 
-<h2>The three entry points</h2>
+<h2 id="the-three-entry-points">The three entry points</h2>
 <table>
 <tr><th>Entry point</th><th>For</th><th>What it calls</th></tr>
 <tr><td><code>replication.ipynb</code></td><td>Reading and experimenting interactively</td><td>building blocks directly, then <code>experiments.run_*</code></td></tr>
@@ -22,7 +23,7 @@
 <p>All three end up in the same functions, so a result computed from one is the same as from another (and is read
 from the same cache).</p>
 
-<h2>The call chain for one figure (Fig. 6)</h2>
+<h2 id="the-call-chain-for-one-figure-fig-6">The call chain for one figure (Fig. 6)</h2>
 <div class="flow">python -m isac_uav experiment fig6
 └─ cli.cmd_experiment                                         isac_uav/cli.py
    └─ experiments.run_experiment("fig6", cfg)                 simulation/experiments.py
@@ -35,7 +36,7 @@ from the same cache).</p>
 python -m isac_uav figure fig6
 └─ experiments.plot_experiment → plotting.figures.fig6 → results/figures/fig6_direction_planning.png</div>
 
-<h2><code>Simulator.step()</code>: one slot of the O2D protocol</h2>
+<h2 id="simulator-step-one-slot-of-the-o2d-protocol"><code>Simulator.step()</code>: one slot of the O2D protocol</h2>
 <p>This method (<code>isac_uav/simulation/o2d.py</code>) is the paper's Sec. II-A turned into code. Read it with Fig. 1
 of the paper open. Each block below is a commented section of the method.</p>
 
@@ -69,7 +70,7 @@ designed from the <em>predicted</em> channel (eq. 43), because the UAV cannot kn
 then <em>evaluated</em> with the <em>true</em> channel (eq. 4). If the prediction is poor, the beam misses and the
 rate drops. That is the whole point of the beam-coverage constraint.</div>
 
-<h2>Inside one <code>sca_irm(job)</code> call</h2>
+<h2 id="inside-one-sca-irm-job-call">Inside one <code>sca_irm(job)</code> call</h2>
 <div class="flow">sca_irm(job)                                            optimization/sca_irm.py
  ├─ W(0) = previous beams (warm start) or steering beams with equal power
  ├─ build problem (51) once, with s_k, c_k, B, Gamma as CVXPY Parameters
@@ -82,7 +83,7 @@ rate drops. That is the whole point of the beam-coverage constraint.</div>
  ├─ for each user c: if W_c is already rank one -> skip, else IRM loop (54), at most q_max times
  └─ w_k = principal eigenvector of W_k, scaled by sqrt(lambda_max)      -> beam vectors</div>
 
-<h2>How to follow the data yourself</h2>
+<h2 id="how-to-follow-the-data-yourself">How to follow the data yourself</h2>
 <ol>
 <li><strong>Single pieces:</strong> run <code>python -m isac_uav sensing</code>, then <code>track</code>, then
     <code>beam</code>. Each prints its intermediate values with equation numbers. Then open the function it names.</li>
@@ -100,7 +101,7 @@ e = sim.step(); e = sim.step()        # slot 1 (omni) and slot 2 (first beams)
 e.keys(), e["assign"], e["user_rate"], e["beams"]</code></pre></li>
 </ol>
 
-<h2>Data that flows between layers</h2>
+<h2 id="data-that-flows-between-layers">Data that flows between layers</h2>
 <table>
 <tr><th>Object</th><th>Shape / type</th><th>Meaning</th></tr>
 <tr><td><code>assign</code></td><td>int array (K,)</td><td>serving UAV of each user, −1 = unconnected. This is the load matrix P<sub>n</sub> of eq. (1) in compact form.</td></tr>

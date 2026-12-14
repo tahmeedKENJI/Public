@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Assumptions &amp; deviations</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <strong>Assumptions &amp; deviations</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="execution-flow.html">Execution flow</a><a href="reading-guide.html">Reading guide</a><a href="cli.html">CLI</a><a href="tools.html">Tools</a><a href="results.html">Results</a></header>
 <main>
 <h1>Assumptions &amp; deviations</h1>
 <p class="sub">Everything that is not a direct transcription of the paper. This is the page to check first when a result disagrees with the paper.</p>
@@ -20,7 +21,7 @@
 <li><strong>Interpretations</strong>: the protocol text admits more than one reading, so we picked one.</li>
 </ol>
 
-<h2>1. Assumptions <span class="tag">[ASSUMED] in config.py</span></h2>
+<h2 id="1-assumptions-assumed-in-config-py">1. Assumptions <span class="tag">[ASSUMED] in config.py</span></h2>
 <table>
 <tr><th>Parameter</th><th>Value</th><th>Why</th><th>Sensitivity</th></tr>
 <tr><td>N<sub>sam</sub> (eq. 19)</td><td>256</td><td>Calibrated so that the 99 % ellipse after the first omni slot is ≈ 0.1 rad in the Fig. 7 geometry, as in Fig. 7(a). The only value tuned to match a figure.</td><td>high: sets every sensing accuracy</td></tr>
@@ -39,7 +40,7 @@
 <tr><td>Feedback-based benchmark [27]</td><td>nearest-UAV load, 1/10 sensing SNR, rate × 0.9, same beam optimiser</td><td>Reconstructed from Sec. V-A and V-C</td><td>high for the benchmark curves</td></tr>
 </table>
 
-<h2>2. Deviations from the printed equations</h2>
+<h2 id="2-deviations-from-the-printed-equations">2. Deviations from the printed equations</h2>
 <h3>Apparent typos</h3>
 <table>
 <tr><th>Where</th><th>Printed</th><th>Used</th><th>Reason</th></tr>
@@ -63,7 +64,7 @@
 <h3>Toolchain</h3>
 <p>CVXPY + SCS (tolerance 1e-4) instead of CVX/MATLAB. See <a href="tools.html">tools</a>.</p>
 
-<h2>3. Interpretations of the protocol</h2>
+<h2 id="3-interpretations-of-the-protocol">3. Interpretations of the protocol</h2>
 <ul>
 <li><strong>The first slot of every frame is omnidirectional.</strong> In it, the load is rebuilt with the
     nearest-UAV rule, loaded users communicate via (8), and every user within the 100 m horizontal radius is sensed.
@@ -81,7 +82,7 @@
 <li><strong>Fermat point.</strong> Found with Nelder–Mead (SciPy's equivalent of MATLAB's <code>fminsearch</code>).</li>
 </ul>
 
-<h2>Things to suspect first when numbers disagree</h2>
+<h2 id="things-to-suspect-first-when-numbers-disagree">Things to suspect first when numbers disagree</h2>
 <ol>
 <li><strong>N<sub>sam</sub> and the CRLB chain</strong> (eqs. 19–22): every ellipse scales with it.</li>
 <li><strong>The B<sub>k</sub> ladder</strong>: it decides how wide the beams are.</li>

@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Setup &amp; command line</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <strong>Setup &amp; CLI</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="execution-flow.html">Execution flow</a><a href="reading-guide.html">Reading guide</a><a href="tools.html">Tools</a><a href="assumptions.html">Assumptions</a><a href="results.html">Results</a></header>
 <main>
 <h1>Setup &amp; command line</h1>
 <p class="sub">Create the environment, then run the replication one step at a time.</p>
 
-<h2>1. Setting up the Python environment</h2>
+<h2 id="1-setting-up-the-python-environment">1. Setting up the Python environment</h2>
 <p>Requirements: Python 3.13 (the version everything was developed and tested with; the pinned package versions may not install on much older Pythons), on Linux, macOS or WSL. Everything else is pip-installable.</p>
 <h3>One command</h3>
 <pre><code>cd &lt;repository root&gt;    # the folder with README.md
@@ -36,7 +37,7 @@ python -m isac_uav test                               # 13 tests, ~5 s (-m "not 
 <p>Activate the environment (<code>source .venv/bin/activate</code>) in every new shell before using the commands below.
 Run them from the repository root (the folder with README.md).</p>
 
-<h2>2. The granular sequence</h2>
+<h2 id="2-the-granular-sequence">2. The granular sequence</h2>
 <p>Run these in order. Each one isolates one part of the paper, prints its intermediate results with equation numbers,
 and finishes in seconds unless marked otherwise.</p>
 <pre><code># ---- parameters
@@ -73,9 +74,9 @@ python -m isac_uav experiment fig8 --force --workers 4         # hours: see the 
 # ---- housekeeping
 python -m isac_uav test                     # unit tests
 python -m isac_uav notebook                 # execute replication.ipynb in place
-python -m isac_uav docs                     # rebuild the API reference in docs/api/</code></pre>
+python -m isac_uav docs                     # rebuild docs/api/ (pdoc) and the sidebar tree</code></pre>
 
-<h2>3. Command reference</h2>
+<h2 id="3-command-reference">3. Command reference</h2>
 <table>
 <tr><th>Command</th><th>Options</th><th>Paper</th><th>Implemented in</th></tr>
 <tr><td><code>env</code></td><td></td><td>—</td><td><code>cli.cmd_env</code></td></tr>
@@ -90,11 +91,11 @@ python -m isac_uav docs                     # rebuild the API reference in docs/
 <tr><td><code>slot</code></td><td><code>--slots --users --seed --scheme {proposed,fixed,feedback} --no-dp --kmax --array --workers</code></td><td>Sec. II-A</td><td><code>o2d.Simulator.step</code></td></tr>
 <tr><td><code>experiment</code></td><td><code>fig3 … fig9</code>, <code>--force --workers</code></td><td>Sec. V</td><td><code>experiments.run_experiment</code></td></tr>
 <tr><td><code>figure</code></td><td><code>fig3 … fig9</code></td><td>Figs. 3–9</td><td><code>experiments.plot_experiment</code></td></tr>
-<tr><td><code>test</code> · <code>notebook</code> · <code>docs</code></td><td></td><td>—</td><td>pytest · nbconvert · pdoc</td></tr>
+<tr><td><code>test</code> · <code>notebook</code> · <code>docs</code></td><td></td><td>—</td><td>pytest · nbconvert · pdoc + <code>scripts/build_docs.py</code></td></tr>
 </table>
 <p>Every command has <code>--help</code>, e.g. <code>python -m isac_uav slot --help</code>.</p>
 
-<h2>4. Long runs</h2>
+<h2 id="4-long-runs">4. Long runs</h2>
 <p>To fill the whole cache unattended (about 6 h on 4 cores), and keep a log:</p>
 <pre><code>PRECOMPUTE_WORKERS=4 nohup python scripts/precompute.py &gt; results/logs/precompute.log 2&gt;&amp;1 &amp;</code></pre>
 <p>The Monte-Carlo sizes are <code>FIG4_N_MC</code>, <code>FIG5_N_MC</code> and <code>FIG6_SLOTS</code> in
@@ -102,7 +103,7 @@ python -m isac_uav docs                     # rebuild the API reference in docs/
 from there. Cache files are named after them (e.g. <code>fig4_mc1.pkl</code>), so raising a value starts a new
 cache file rather than overwriting the old one.</p>
 
-<h2>Example output</h2>
+<h2 id="example-output">Example output</h2>
 <pre><code>$ python -m isac_uav track --slots 4
 === one static UAV at [0,0], one user at [45, 45 sqrt3] m, 30 m/s toward 45 deg (proposed)
   slot 1 is omnidirectional; from slot 2 the beam is designed from the EKF prediction

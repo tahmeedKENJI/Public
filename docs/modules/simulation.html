@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>simulation/ — the protocol and the experiments</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <a href="../guide/architecture.html">Architecture</a> › <strong>simulation</strong> &nbsp; | <a href="config.html">config</a><a href="models.html">models</a><a href="tracking.html">tracking</a><a href="optimization.html">optimization</a><a href="plotting.html">plotting</a><a href="../api/isac_uav/simulation.html">API</a></header>
 <main>
 <h1><code>isac_uav/simulation/</code>: the protocol over time, and the experiments</h1>
 <p class="sub">Paper Sec. II-A (the O2D frame structure) and Sec. V (simulation settings). This is where the other three packages are wired together.</p>
 
-<h2><code>network.py</code>: <code>Network</code></h2>
+<h2 id="network-py-network"><code>network.py</code>: <code>Network</code></h2>
 <p>Holds the UAV positions and their history, so that a tracker can ask where its anchor UAV was in an earlier slot and
 how fast it moved (the mobile model (37) needs this).</p>
 <table>
@@ -23,7 +24,7 @@ how fast it moved (the mobile model (37) needs this).</p>
 <tr><td><code>snapshot</code>, <code>set_motion</code></td><td>bookkeeping called by the simulator</td></tr>
 </table>
 
-<h2><code>o2d.py</code>: the simulator</h2>
+<h2 id="o2d-py-the-simulator"><code>o2d.py</code>: the simulator</h2>
 <h3><code>Scheme</code>: which parts of the framework are on</h3>
 <table>
 <tr><th>Flag</th><th>True</th><th>False</th></tr>
@@ -50,12 +51,12 @@ or <code>.run(n)</code> for n slots; both return log entries. A step-by-step wal
 <tr><td><code>_move_users</code></td><td>straight-line motion with speed and heading noise</td></tr>
 </table>
 
-<h2><code>parallel.py</code></h2>
+<h2 id="parallel-py"><code>parallel.py</code></h2>
 <p><code>make_pool(n)</code> returns a <code>ProcessPoolExecutor</code>. <code>run_many(fn, jobs, n)</code> maps <code>fn</code> over
 independent jobs and prints progress. Inside one slot, the UAVs' <code>sca_irm</code> calls run in parallel; across Monte-Carlo
 drops, whole runs do.</p>
 
-<h2><code>experiments.py</code>: one function per figure</h2>
+<h2 id="experiments-py-one-function-per-figure"><code>experiments.py</code>: one function per figure</h2>
 <table>
 <tr><th>Function</th><th>Figure</th><th>Setting</th></tr>
 <tr><td><code>run_fig7_fig9</code></td><td>7, 9</td><td>Sec. V-C: one static UAV at the origin, one user at (45, 45√3) moving at 30 m/s toward 45°; proposed vs feedback; 5 slots; beams recorded</td></tr>

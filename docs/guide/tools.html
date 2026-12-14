@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tools used</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <strong>Tools</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="execution-flow.html">Execution flow</a><a href="reading-guide.html">Reading guide</a><a href="cli.html">CLI</a><a href="assumptions.html">Assumptions</a><a href="results.html">Results</a></header>
 <main>
 <h1>Tools used</h1>
 <p class="sub">What each tool does in this replication, and why it was picked. Exact versions are in <code>requirements.txt</code>; <code>python -m isac_uav env</code> prints the installed ones.</p>
 
-<h2>Overview</h2>
+<h2 id="overview">Overview</h2>
 <table>
 <tr><th>Tool</th><th>Role here</th><th>Paper's equivalent</th></tr>
 <tr><td>Python 3.13</td><td>language</td><td>MATLAB</td></tr>
@@ -29,7 +30,7 @@
 <tr><td><code>argparse</code> (standard library)</td><td>the CLI</td><td>—</td></tr>
 </table>
 
-<h2>The ones worth understanding</h2>
+<h2 id="the-ones-worth-understanding">The ones worth understanding</h2>
 <h3>CVXPY: turning a convex problem into code</h3>
 <p>CVXPY lets you write an optimisation problem almost exactly as the paper prints it, and checks that it is
 convex (“disciplined convex programming”). Problem (51) in <code>sca_irm.py</code> reads:</p>
@@ -84,7 +85,7 @@ to bottom.</p>
 The hand-written pages (the one you are reading) explain <em>why</em>; the generated pages show <em>what</em> is
 currently in the code.</p>
 
-<h2>Tools deliberately not used</h2>
+<h2 id="tools-deliberately-not-used">Tools deliberately not used</h2>
 <ul>
 <li><strong>MATLAB/CVX:</strong> the paper's toolchain is not free. CVXPY expresses the same problems one-to-one.</li>
 <li><strong>A deep-learning framework:</strong> nothing in the paper is learned.</li>

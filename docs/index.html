@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ISAC multi-UAV replication — documentation</title>
 <link rel="stylesheet" href="style.css">
+<script src="nav-data.js"></script>
+<script src="sidebar.js"></script>
 </head>
 <body>
-<header class="top"><strong>Documentation</strong> &nbsp; <a href="index.html">Home</a><a href="guide/architecture.html">Architecture</a><a href="guide/execution-flow.html">Execution flow</a><a href="guide/reading-guide.html">Reading guide</a><a href="guide/cli.html">CLI</a><a href="api/isac_uav.html">API</a></header>
 <main>
 <h1>Replicating “Beamforming-Based Achievable Rate Maximization in ISAC System for Multi-UAV Networking”</h1>
 <p class="sub">S. Zhou, L. Xiang, K. Yang, K.-K. Wong, D. O. Wu — IEEE Trans. Wireless Commun., vol. 25, 2026. A Python replication written from the paper's text alone.</p>
@@ -16,9 +17,11 @@
 a <em>level 2</em> page about one question (how is it organised? how does it run? how do I read it?).
 Those pages link down to <em>level 3</em> pages, one per code package, that map every equation to the function
 that implements it. At the bottom is <em>level 4</em>, the API reference generated from the docstrings in the
-code itself. Read top-down and stop at the depth you need.</div>
+code itself. Read top-down and stop at the depth you need. The panel on the left mirrors this tree: open a group to see its
+pages, open a page to jump to one of its sections. The theme, font and text size chosen at the top of the panel are
+remembered on every page.</div>
 
-<h2>What the paper does, in five sentences</h2>
+<h2 id="what-the-paper-does-in-five-sentences">What the paper does, in five sentences</h2>
 <ol>
 <li>Six UAVs (four hovering, two moving) serve ground users with mmWave beams. Each UAV's antenna array both
     <em>communicates</em> with users and <em>senses</em> them from the radar echo of the same signal (ISAC).</li>
@@ -35,7 +38,7 @@ code itself. Read top-down and stop at the depth you need.</div>
 <li>Simulations (Figs. 3–9) show this beats fixed loading and a feedback-based (non-sensing) benchmark.</li>
 </ol>
 
-<h2>Start here</h2>
+<h2 id="start-here">Start here</h2>
 <div class="cards">
   <div class="card"><h3><a href="guide/architecture.html">1. Architecture &amp; design philosophy</a></h3>
     <p>Why the code is split the way it is, the folder layout, and which layer may call which.</p></div>
@@ -53,7 +56,7 @@ code itself. Read top-down and stop at the depth you need.</div>
     <p>All seven replicated figures, compared claim by claim, with explanations of where they differ.</p></div>
 </div>
 
-<h2>Package-level details (level 3)</h2>
+<h2 id="package-level-details-level-3">Package-level details (level 3)</h2>
 <table>
 <tr><th>Package</th><th>Paper section</th><th>Question it answers</th></tr>
 <tr><td><a href="modules/config.html"><code>config.py</code></a></td><td>Table III, Sec. V</td><td>What are the numbers?</td></tr>
@@ -66,7 +69,7 @@ code itself. Read top-down and stop at the depth you need.</div>
 <p>Level 4, the API reference: <a href="api/isac_uav.html">api/isac_uav.html</a>. It is generated from the code by
 <code>python -m isac_uav docs</code>, so it always matches the code.</p>
 
-<h2>Thirty-second quick start</h2>
+<h2 id="thirty-second-quick-start">Thirty-second quick start</h2>
 <pre><code>cd &lt;repository root&gt;    # the folder with README.md
 bash scripts/setup_env.sh          # venv + requirements + tests
 source .venv/bin/activate
@@ -75,7 +78,7 @@ python -m isac_uav track           # EKF on one user, ~15 s
 python -m isac_uav figure fig7     # redraw a figure from the cache
 jupyter notebook replication.ipynb # everything, top to bottom</code></pre>
 
-<h2>Where things are</h2>
+<h2 id="where-things-are">Where things are</h2>
 <pre><code>&lt;repository root&gt;/
 ├── replication.ipynb    entry point for people: runs every experiment, shows every figure
 ├── isac_uav/            the paper as a Python package (entry point for the shell: python -m isac_uav)

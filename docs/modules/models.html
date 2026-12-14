@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>models/ — physics</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <a href="../guide/architecture.html">Architecture</a> › <strong>models</strong> &nbsp; | <a href="config.html">config</a><a href="tracking.html">tracking</a><a href="optimization.html">optimization</a><a href="simulation.html">simulation</a><a href="plotting.html">plotting</a><a href="../api/isac_uav/models.html">API</a></header>
 <main>
 <h1><code>isac_uav/models/</code>: the physics</h1>
 <p class="sub">Paper Sec. II-A and II-B, eqs. (4)–(24). Pure functions: given angles, distances and beams, return gains, SINRs, SNRs and covariances. No time, no state.</p>
 
-<h2>Angle convention (read this first)</h2>
+<h2 id="angle-convention-read-this-first">Angle convention (read this first)</h2>
 <p>Following Fig. 2, θ is the <strong>elevation measured from the +z axis</strong> and φ is the azimuth from +x. A UAV
 at height 100 m looks <em>down</em> at its users, so every user has θ ∈ (90°, 180°). The Fig. 7 user, for instance, is
 at θ = 138°, φ = 60°. Everything in <code>geometry.py</code> follows this convention:</p>
@@ -23,7 +24,7 @@ at θ = 138°, φ = 60°. Everything in <code>geometry.py</code> follows this co
 <li><code>wrap_angle</code> → maps angles to (−π, π]</li>
 </ul>
 
-<h2><code>antenna.py</code>: the UPA</h2>
+<h2 id="antenna-py-the-upa"><code>antenna.py</code>: the UPA</h2>
 <table>
 <tr><th>Code</th><th>Paper</th><th>What it computes</th></tr>
 <tr><td><code>UPA(Mx, My, spacing)</code></td><td>Sec. II-A</td><td>element indices (m<sub>x</sub>, m<sub>y</sub>), ordered so that <code>np.kron(a_x, a_y)</code> gives the same vector</td></tr>
@@ -38,7 +39,7 @@ along each of the 11×11 = 121 differences ("lags"), and then any a<sup>H</sup>W
 coverage directions per user, this shrinks the constraint matrix ≈ 10×. <code>tests/test_building_blocks.py::test_lag_identity_for_coverage_constraint</code>
 checks the identity numerically.</p>
 
-<h2><code>channel.py</code>: communication</h2>
+<h2 id="channel-py-communication"><code>channel.py</code>: communication</h2>
 <table>
 <tr><th>Code</th><th>Paper</th><th>Formula</th></tr>
 <tr><td><code>path_loss_db(fc, d, η)</code></td><td>(5)</td><td>32.4 + 20 lg f<sub>c</sub>[MHz] + 20η lg d[km] → 61.94 dB at 1 m, 30 GHz (Table III's α)</td></tr>
@@ -50,7 +51,7 @@ checks the identity numerically.</p>
 <div class="note">Eq. (8) caps the omni-slot SINR at 1/(K<sub>u</sub>−1) when K<sub>u</sub> &gt; 1, whatever the power. This is why our
 omni-slot dips in Fig. 6 are deeper than the paper's (see <a href="../guide/results.html">results</a>).</div>
 
-<h2><code>sensing.py</code>: radar echoes and how accurate they are</h2>
+<h2 id="sensing-py-radar-echoes-and-how-accurate-they-are"><code>sensing.py</code>: radar echoes and how accurate they are</h2>
 <p>The chain, in the order the code applies it:</p>
 <div class="flow">reflection_coeff     g = √β / d²                                   (after eq. 12)
       │
@@ -71,7 +72,7 @@ draw_measurement         m + N(0, R)</div>
 echo is ≈ 15 dB weaker than the directional one, so the angle error drops from ≈ 2° to ≈ 0.3° once a beam points at the user.
 That gap is the reason the O2D protocol exists.</p>
 
-<h2>Tests for this package</h2>
+<h2 id="tests-for-this-package">Tests for this package</h2>
 <ul>
 <li><code>test_steering_is_kronecker_product_eq6</code></li>
 <li><code>test_lag_identity_for_coverage_constraint</code></li>

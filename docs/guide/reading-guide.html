@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reading guide</title>
 <link rel="stylesheet" href="../style.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
 </head>
 <body>
-<header class="top"><a href="../index.html">Home</a> › <strong>Reading guide</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="execution-flow.html">Execution flow</a><a href="cli.html">CLI</a><a href="tools.html">Tools</a><a href="assumptions.html">Assumptions</a><a href="results.html">Results</a></header>
 <main>
 <h1>Reading guide</h1>
 <p class="sub">How to read the paper and the code together.</p>
 
-<h2>Top-down or bottom-up?</h2>
+<h2 id="top-down-or-bottom-up">Top-down or bottom-up?</h2>
 <p><strong>Both, in two passes.</strong></p>
 <ul>
 <li><strong>Pass 1, top-down, about 1 hour, paper only.</strong> Read the abstract, Fig. 1 (the network) and the
@@ -30,7 +31,7 @@ steering vector, the coverage constraint needs the EKF covariance, which needs t
 Read top-down and you meet symbols that are not defined yet. Read only bottom-up and you lose the reason anything
 is being computed. Pass 1 gives you the reason; pass 2 gives you the mechanics.</p>
 
-<h2>Pass 2: the reading order</h2>
+<h2 id="pass-2-the-reading-order">Pass 2: the reading order</h2>
 <table>
 <tr><th>#</th><th>Paper</th><th>Code</th><th>Run</th><th>What to convince yourself of</th></tr>
 <tr><td>1</td><td>Table III, Sec. V first paragraphs</td><td><code>config.py</code></td><td><code>params</code></td>
@@ -60,7 +61,7 @@ is being computed. Pass 1 gives you the reason; pass 2 gives you the mechanics.<
 </table>
 <p>The “Run” column means <code>python -m isac_uav &lt;command&gt;</code>; see <a href="cli.html">CLI</a>.</p>
 
-<h2>Reading tips for this kind of paper</h2>
+<h2 id="reading-tips-for-this-kind-of-paper">Reading tips for this kind of paper</h2>
 <ul>
 <li><strong>Write down the dimensions of every symbol</strong> the first time you meet it: is it a scalar, an M<sub>t</sub>-vector or
     an M<sub>t</sub>×M<sub>t</sub> matrix? Most confusion in beamforming papers is a hidden outer product
@@ -77,7 +78,7 @@ is being computed. Pass 1 gives you the reason; pass 2 gives you the mechanics.<
     first.</li>
 </ul>
 
-<h2>Reading the code</h2>
+<h2 id="reading-the-code">Reading the code</h2>
 <ul>
 <li>Start each file at its module docstring: it says which part of the paper the file covers and lists any deviations.</li>
 <li>Search for <code>eq. (</code> to jump between paper and code.</li>
