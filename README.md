@@ -140,8 +140,18 @@ These are corrections of apparent typos or exact reformulations. None of them ch
 ## Compute budget
 
 The paper does not report run times. Here, one directional slot of the 6-UAV network with 6×6 arrays
-takes 0.5-2 min on 4 cores; 8×8 arrays are about 4× slower. Monte-Carlo counts are therefore reduced:
-see `scripts/precompute.py` and the "Results" section for the values used for the committed figures.
+takes 0.5-2 min on 4 cores; 8×8 arrays are about 4× slower. Generating every committed figure took
+about 6 hours of wall time on 4 cores (Fig. 4 alone took 4.9 h). Monte-Carlo counts are therefore reduced:
+
+| Figure | Paper | Here |
+|---|---|---|
+| Fig. 4 | not stated | 1 user drop per point (7 user counts x 5 schemes = 35 runs) |
+| Fig. 5 | 200 Monte-Carlo runs | 5 drops x 16 users = 80 user samples per curve |
+| Fig. 6 | 100 slots | 100 slots, 1 drop |
+| Fig. 8 | 10 slots | 10 slots, 1 drop |
+
+To use more, change `FIG4_N_MC` / `FIG5_N_MC` in `scripts/precompute.py` (and the same names in the
+notebook), delete the matching `results/cache/*.pkl`, and rerun.
 
 ## Results: paper vs replication
 
@@ -157,9 +167,18 @@ the authors' exact curves.
 | Fig. 9 | slot-1 beam wide (−9.77 dB at user), slot-3 beam sharp (−0.13 dB) | −3.8 dB vs −0.01 dB | matches qualitatively; the widening is weaker, and it depends on the unspecified B_k |
 | Fig. 8 | 8×8 ≈ 117, 6×6 ≈ 99, 4×4 ≈ 70, feedback 6×6 ≈ 70 bps/Hz; plateau after slot 4 | 112-116, ≈ 99, 75-78, ≈ 50 | matches for the proposed scheme; the benchmark is lower than in the paper (see below) |
 | Fig. 6 | frame-periodic dips; DP better than no DP; w/o DP connects all users one frame later | dips at every omni slot, plateau ≈ 100; but DP vs no DP within ±4 bps/Hz | shape matches; the DP advantage is **not** reproduced (see below) |
+| Fig. 4 | rate grows with users; dynamic K_max=8 > 4 > fixed K_max=4 > feedback; K_max=2 saturates | dynamic K_max=4 ≈ 8 > fixed ≈ K_max=2 > feedback; dynamic grows from ≈ 85 to ≈ 110 | ordering of the schemes matches except K_max = 8 vs 4 (see below); 1 drop per point, so curves are noisy |
+| Fig. 5 | lower K_max → more users at zero rate, K_max=2 has ≈ half above 7; fixed load has more extremely-high-rate users; feedback worst | K_max=2: 34 % at zero, 59 % above 7; K_max=4/8 concentrated in 5-7; fixed load has the most users above 8; feedback worst | matches (80 user samples per curve vs the paper's 200 x 16) |
 | Fig. 3 | initial load leaves users out; load optimisation brings them in; DP balances further | 8 unconnected in slot 1 → 0 in slot 2 → balanced loads by slot 20 | matches qualitatively |
 
 ### Where and why the replication differs
+
+* **K_max = 8 vs 4 (Fig. 4).** In the paper K_max = 8 is clearly the best curve. Here it coincides with
+  K_max = 4: with at most 18 users on 6 UAVs, the coalition game never finds it worth putting more than
+  4 users on one UAV, so the extra capacity is never used. The paper's gap suggests its game (or its
+  user drops) concentrates load more than ours does.
+* **Fig. 4 noise.** Each point is a single user drop (the paper does not say how many it averages), and
+  one 5-slot run costs 15-30 core-minutes, so the fixed-load curve in particular jumps around.
 
 * **Omni-slot rate (Figs. 6, 8).** The dips at the start of each frame reach ≈ 10 bps/Hz here, against
   ≈ 35 in the paper's Fig. 6. Eq. (8) as printed is interference-limited (SINR ≤ 1/(K_u − 1) for every

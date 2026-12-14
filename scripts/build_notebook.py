@@ -80,7 +80,7 @@ md(r"""
 
 A user seen from a UAV is described by elevation θ (from the +z axis, so ground users have
 θ > 90°), azimuth φ and distance d (Fig. 2). The steering vector of eq. (6) turns a direction into
-the 36 antenna phases. Pointing a beam `w = a(θ, φ)` at a user gives the full array gain Mt = 36.
+the 36 antenna phases. Pointing a unit-power beam `w = a(θ, φ)/√Mt` at a user gives the full array gain Mt = 36.
 """)
 
 code(r"""
@@ -89,7 +89,7 @@ uav = np.array([0.0, 0.0, cfg.h])
 user = np.array([45.0, 45.0 * np.sqrt(3), 0.0])         # the user of Figs. 7 and 9
 th, ph, d = relative_spherical(uav, user)
 print(f"theta = {np.rad2deg(th):.1f} deg, phi = {np.rad2deg(ph):.1f} deg, d = {d:.1f} m")
-w = upa.steering(th, ph)
+w = upa.steering(th, ph) / np.sqrt(upa.M)               # unit-power beam
 print("beam gain toward the user |a^H w|^2 =", round(upa.gain(w, th, ph), 2), "(= Mt)")
 print("beam gain 5 deg off                 =", round(upa.gain(w, th + np.deg2rad(5), ph), 2))
 """)
@@ -104,7 +104,7 @@ omni slot reproduces the ~0.1 rad ellipse of Fig. 7(a).
 code(r"""
 g = S.reflection_coeff(cfg.beta, d)
 for name, snr0 in [("omni", S.snr0_omni(cfg.P_tmax, g, cfg.noise)),
-                   ("directional", S.snr0_directional(upa, g, th, ph, [w / np.linalg.norm(w)], cfg.noise))]:
+                   ("directional", S.snr0_directional(upa, g, th, ph, [w * np.sqrt(cfg.P_tmax)], cfg.noise))]:
     R = S.measurement_covariance(cfg, th, ph, snr0, S.snr1(upa, snr0, th, ph, th, ph))
     print(f"{name:12s} SNR0 = {10*np.log10(snr0):6.1f} dB   std(theta) = {np.rad2deg(np.sqrt(R[0,0])):.3f} deg"
           f"   std(phi) = {np.rad2deg(np.sqrt(R[1,1])):.3f} deg")
