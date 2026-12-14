@@ -110,7 +110,7 @@ class SimConfig:
     min_sigma_range: float = 1e-3  # [ASSUMED]
     min_sigma_vr: float = 1e-3     # [ASSUMED]
     max_coverage_points: int = 700  # [ASSUMED] if an ellipse is huge we coarsen the 0.5 deg grid
-    # Convex solver (the paper uses CVX in MATLAB; we use CVXPY + SCS)
+    # Convex solver [IMPLEMENTATION] (the paper uses CVX in MATLAB; we use CVXPY + SCS)
     solver: str = "SCS"
     solver_eps: float = 1e-4
 

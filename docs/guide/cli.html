@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup &amp; command line</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><a href="../index.html">Home</a> › <strong>Setup &amp; CLI</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="execution-flow.html">Execution flow</a><a href="reading-guide.html">Reading guide</a><a href="tools.html">Tools</a><a href="assumptions.html">Assumptions</a><a href="results.html">Results</a></header>
+<main>
+<h1>Setup &amp; command line</h1>
+<p class="sub">Create the environment, then run the replication one step at a time.</p>
+
+<h2>1. Setting up the Python environment</h2>
+<p>Requirements: Python 3.13 (the version everything was developed and tested with; the pinned package versions may not install on much older Pythons), on Linux, macOS or WSL. Everything else is pip-installable.</p>
+<h3>One command</h3>
+<pre><code>cd isac_multi_uav
+bash scripts/setup_env.sh</code></pre>
+<p>This does the following:</p>
+<ul>
+<li>creates <code>.venv/</code> and installs the pinned <code>requirements.txt</code>;</li>
+<li>registers a Jupyter kernel called <code>isac-uav</code>;</li>
+<li>prints the tool versions;</li>
+<li>runs the tests.</li>
+</ul>
+<p>Pass a different interpreter with <code>PYTHON=python3.12 bash scripts/setup_env.sh</code>.</p>
+<h3>Or by hand</h3>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install --upgrade pip
+pip install -r requirements.txt
+python -m ipykernel install --user --name isac-uav   # optional, for Jupyter
+python -m isac_uav env                                # check versions
+python -m isac_uav test                               # 13 tests, ~5 s (-m "not slow": ~1 s)</code></pre>
+<p>Activate the environment (<code>source .venv/bin/activate</code>) in every new shell before using the commands below.
+Run them from the <code>isac_multi_uav/</code> folder.</p>
+
+<h2>2. The granular sequence</h2>
+<p>Run these in order. Each one isolates one part of the paper, prints its intermediate results with equation numbers,
+and finishes in seconds unless marked otherwise.</p>
+<pre><code># ---- parameters
+python -m isac_uav env                      # tool versions
+python -m isac_uav params                   # every parameter + [source]
+
+# ---- Sec. II: physics
+python -m isac_uav steering                 # eq. (6): steering vector, gain vs pointing error
+python -m isac_uav steering --theta 120 --phi 30 --array 8
+python -m isac_uav sensing                  # eqs. (15)-(24): omni vs directional echo -> CRLB -> ellipse
+python -m isac_uav sensing --user 100 0     # move the user and watch the accuracy change
+
+# ---- Sec. II-B/C: knowledge
+python -m isac_uav track                    # Fig. 7 scenario: EKF over 5 slots (~15 s)
+python -m isac_uav track --feedback         # same with the feedback-based benchmark's weaker sensing
+python -m isac_uav coverage --sigma 1       # covariance -> 99 % ellipse -> coverage grid O_(u,k)
+
+# ---- Sec. IV: decisions
+python -m isac_uav beam                     # Alg. 1 SCA-IRM for 1 UAV, 3 users (~15 s)
+python -m isac_uav beam --sigma 2           # larger uncertainty -> wider beams, lower rate
+python -m isac_uav load                     # Alg. 2: initial preference + coalition game
+python -m isac_uav load --kmax 2
+python -m isac_uav plan                     # Sec. IV-C: Fermat-point targets of the mobile UAVs
+
+# ---- Sec. II-A: the protocol
+python -m isac_uav slot --slots 3 --users 8         # full network, slot by slot (~1 min per slot)
+python -m isac_uav slot --slots 2 --scheme feedback
+
+# ---- Sec. V: figures
+python -m isac_uav figure fig3 fig4 fig5 fig6 fig7 fig8 fig9   # redraw from cache (seconds)
+python -m isac_uav experiment fig7          # recompute a figure's data (uses the cache unless --force)
+python -m isac_uav experiment fig8 --force --workers 4         # hours: see the compute budget
+
+# ---- housekeeping
+python -m isac_uav test                     # unit tests
+python -m isac_uav notebook                 # execute replication.ipynb in place
+python -m isac_uav docs                     # rebuild the API reference in docs/api/</code></pre>
+
+<h2>3. Command reference</h2>
+<table>
+<tr><th>Command</th><th>Options</th><th>Paper</th><th>Implemented in</th></tr>
+<tr><td><code>env</code></td><td></td><td>—</td><td><code>cli.cmd_env</code></td></tr>
+<tr><td><code>params</code></td><td><code>--array N</code></td><td>Table III</td><td><code>config.SimConfig</code></td></tr>
+<tr><td><code>steering</code></td><td><code>--theta --phi --array</code></td><td>(6)</td><td><code>antenna.UPA.steering</code>, <code>.gain</code></td></tr>
+<tr><td><code>sensing</code></td><td><code>--uav X Y --user X Y --array</code></td><td>(15)–(24)</td><td><code>sensing.*</code></td></tr>
+<tr><td><code>track</code></td><td><code>--slots --feedback --seed</code></td><td>(25)–(36), Fig. 7</td><td><code>ekf.UserTracker</code> via <code>Simulator</code></td></tr>
+<tr><td><code>coverage</code></td><td><code>--sigma DEG</code></td><td>(35)–(36), (45h)</td><td><code>beam_coverage.coverage_points</code></td></tr>
+<tr><td><code>beam</code></td><td><code>--sigma DEG --array</code></td><td>Alg. 1</td><td><code>sca_irm.sca_irm</code></td></tr>
+<tr><td><code>load</code></td><td><code>--users --seed --kmax</code></td><td>Alg. 2</td><td><code>coalition.initial_preference</code>, <code>.coalition_game</code></td></tr>
+<tr><td><code>plan</code></td><td><code>--users --seed --kmax</code></td><td>Sec. IV-C</td><td><code>direction.plan_targets</code></td></tr>
+<tr><td><code>slot</code></td><td><code>--slots --users --seed --scheme {proposed,fixed,feedback} --no-dp --kmax --array --workers</code></td><td>Sec. II-A</td><td><code>o2d.Simulator.step</code></td></tr>
+<tr><td><code>experiment</code></td><td><code>fig3 … fig9</code>, <code>--force --workers</code></td><td>Sec. V</td><td><code>experiments.run_experiment</code></td></tr>
+<tr><td><code>figure</code></td><td><code>fig3 … fig9</code></td><td>Figs. 3–9</td><td><code>experiments.plot_experiment</code></td></tr>
+<tr><td><code>test</code> · <code>notebook</code> · <code>docs</code></td><td></td><td>—</td><td>pytest · nbconvert · pdoc</td></tr>
+</table>
+<p>Every command has <code>--help</code>, e.g. <code>python -m isac_uav slot --help</code>.</p>
+
+<h2>4. Long runs</h2>
+<p>To fill the whole cache unattended (about 6 h on 4 cores), and keep a log:</p>
+<pre><code>PRECOMPUTE_WORKERS=4 nohup python scripts/precompute.py &gt; results/logs/precompute.log 2&gt;&amp;1 &amp;</code></pre>
+<p>The Monte-Carlo sizes are <code>FIG4_N_MC</code>, <code>FIG5_N_MC</code> and <code>FIG6_SLOTS</code> in
+<code>isac_uav/simulation/experiments.py</code>. The CLI, <code>precompute.py</code> and the notebook all read them
+from there. Cache files are named after them (e.g. <code>fig4_mc1.pkl</code>), so raising a value starts a new
+cache file rather than overwriting the old one.</p>
+
+<h2>Example output</h2>
+<pre><code>$ python -m isac_uav track --slots 4
+=== one static UAV at [0,0], one user at [45, 45 sqrt3] m, 30 m/s toward 45 deg (proposed)
+  slot 1 is omnidirectional; from slot 2 the beam is designed from the EKF prediction
+  slot 1: omni  rate  0.00 bps/Hz  99% ellipse used this slot - rad  | tracker after update: -
+  slot 2: beam  rate  6.75 bps/Hz  99% ellipse used this slot [0.1161 0.1045] rad  | tracker after update: v  31.7 m/s, heading   35.0 deg
+  slot 3: beam  rate  8.00 bps/Hz  99% ellipse used this slot [0.0306 0.0271] rad  | ...
+  slot 4: beam  rate  7.99 bps/Hz  99% ellipse used this slot [0.0169 0.0147] rad  | ...</code></pre>
+<p>Read it like this:</p>
+<ul>
+<li>In slot 1 the user is not yet known, so it gets no rate.</li>
+<li>Slot 2's beam is designed from the wide ellipse left by the weak omni echo (about 0.1 rad, Fig. 7a), so the rate
+    is lower.</li>
+<li>From slot 3 the directional echo has shrunk the ellipse about 4×, and the rate saturates.</li>
+<li>The heading estimate starts about 10° off, because it comes from two noisy positions only 0.3 m apart (eq. 26).
+    The EKF then corrects it slowly.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -154,3 +154,70 @@ def run_fig8(cfg, seed=8, n_slots=10, n_workers=None):
             for _, s, m in FIG8_CURVES]
     logs = run_many(single_run, jobs, n_workers)
     return {label: log for (label, _, _), log in zip(FIG8_CURVES, logs)}
+
+
+# ---------------------------------------------------------------------------- one entry point
+# Monte-Carlo / horizon sizes used for the committed figures (paper values in comments).
+# The CLI, scripts/precompute.py and the notebook all read these.
+FIG4_N_MC = 1          # paper: not stated
+FIG5_N_MC = 4          # paper: 200 (Fig. 5 also reuses the 16-user drop of Fig. 4)
+FIG6_SLOTS = 100       # paper: 100
+
+EXPERIMENTS = ("fig7", "fig3", "fig8", "fig6", "fig4", "fig5")   # fig7 also produces fig9
+
+
+def cache_name(name):
+    return {"fig7": "fig7_fig9", "fig9": "fig7_fig9", "fig3": "fig3", "fig8": "fig8",
+            "fig6": f"fig6_{FIG6_SLOTS}", "fig4": f"fig4_mc{FIG4_N_MC}", "fig5": f"fig5_mc{FIG5_N_MC}"}[name]
+
+
+def run_experiment(name, cfg, workers=None, force=False):
+    """Compute (or load from cache) the data behind one figure. `name` is fig3 ... fig9."""
+    from .parallel import make_pool
+    key = cache_name(name)
+    if name in ("fig7", "fig9"):
+        return cached(key, lambda: run_fig7_fig9(cfg), force)
+    if name == "fig3":
+        with make_pool(workers) as ex:
+            return cached(key, lambda: run_fig3(cfg, executor=ex), force)
+    if name == "fig8":
+        return cached(key, lambda: run_fig8(cfg, n_workers=workers), force)
+    if name == "fig6":
+        with make_pool(workers) as ex:
+            return cached(key, lambda: run_fig6(cfg, n_slots=FIG6_SLOTS, executor=ex), force)
+    if name == "fig4":
+        return cached(key, lambda: run_fig4_fig5(cfg, n_mc=FIG4_N_MC, n_workers=workers), force)
+    if name == "fig5":
+        return cached(key, lambda: run_fig4_fig5(cfg, user_counts=(16,), n_mc=FIG5_N_MC, seed0=5000,
+                                                 n_workers=workers), force)
+    raise ValueError(f"unknown experiment {name!r}; choose from fig3 ... fig9")
+
+
+def plot_experiment(name, cfg):
+    """Draw one figure from the cache (raises FileNotFoundError if it was never computed)."""
+    from ..plotting import figures as F
+    key = cache_name(name)
+    if not is_cached(key):
+        raise FileNotFoundError(f"no cached data for {name}; run the experiment first")
+    data = cached(key, lambda: None)
+    if name == "fig7":
+        return F.fig7(data)
+    if name == "fig9":
+        c, _ = fig7_scenario(cfg)
+        return F.fig9(data, c)[0]
+    if name == "fig3":
+        return F.fig3(data, cfg)
+    if name == "fig8":
+        return F.fig8(data)
+    if name == "fig6":
+        return F.fig6(data)
+    if name == "fig4":
+        return F.fig4(data, FIG4_CURVES)
+    if name == "fig5":
+        r5 = {k: dict(v) for k, v in data.items()}
+        if is_cached(cache_name("fig4")):            # pool in the 16-user drop of Fig. 4
+            r4 = cached(cache_name("fig4"), lambda: None)
+            for k in r5:
+                r5[k][16] = list(r5[k][16]) + list(r4[k].get(16, []))
+        return F.fig5(r5, FIG4_CURVES)
+    raise ValueError(f"unknown figure {name!r}")
