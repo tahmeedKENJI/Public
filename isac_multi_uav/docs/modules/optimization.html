@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>optimization/ — what the network decides</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><a href="../index.html">Home</a> › <a href="../guide/architecture.html">Architecture</a> › <strong>optimization</strong> &nbsp; | <a href="config.html">config</a><a href="models.html">models</a><a href="tracking.html">tracking</a><a href="simulation.html">simulation</a><a href="plotting.html">plotting</a><a href="../api/isac_uav/optimization.html">API</a></header>
+<main>
+<h1><code>isac_uav/optimization/</code>: what the network decides</h1>
+<p class="sub">Paper Sec. III and IV, eqs. (43)–(57), Algorithms 1 and 2. Problem (45) is split into three sub-problems, one file each.</p>
+
+<h2>How (45) is split</h2>
+<table>
+<tr><th>Decision</th><th>Paper</th><th>File</th><th>Decided by</th></tr>
+<tr><td>beamforming matrices W<sub>u,k</sub></td><td>Sec. IV-A, Alg. 1</td><td><code>sca_irm.py</code></td><td>each UAV, in parallel</td></tr>
+<tr><td>load matrix P (who serves whom)</td><td>Sec. IV-B, Alg. 2</td><td><code>coalition.py</code></td><td>coalition game among users</td></tr>
+<tr><td>mobile UAV direction</td><td>Sec. IV-C</td><td><code>direction.py</code></td><td>each mobile UAV</td></tr>
+</table>
+
+<h2><code>sca_irm.py</code>: Algorithm 1</h2>
+<h3>The problem one UAV solves</h3>
+<p>Maximise Σ<sub>k</sub> log<sub>2</sub>(1 + SINR<sub>k</sub>) over W<sub>1..K</sub> ⪰ 0 subject to:</p>
+<ul>
+<li>(45a) Σ tr(W<sub>k</sub>) ≤ P<sub>Tmax</sub></li>
+<li>(45d) rate<sub>k</sub> ≥ Γ</li>
+<li>(45h) coverage over O<sub>u,k</sub></li>
+<li>rank(W<sub>k</sub>) = 1</li>
+</ul>
+<p>SINR<sub>k</sub> uses T<sub>ki</sub> = tr(H<sub>k</sub>W<sub>i</sub>) with H<sub>k</sub> = ĥ<sub>k</sub>ĥ<sub>k</sub><sup>H</sup>/σ² from the predicted
+channel (43). Two things make it non-convex: the rate (a difference of logs) and the rank constraint.</p>
+<h3>Stage 1: SCA (47)–(51)</h3>
+<p>log<sub>2</sub>(Σ<sub>i</sub>T<sub>ki</sub>+1) − log<sub>2</sub>(Σ<sub>i≠k</sub>T<sub>ki</sub>+1). The first log is concave, so it is kept. The
+second is replaced by its tangent at the current point W<sup>(l)</sup> (49), which is a global upper bound, so the result is a
+lower bound on the rate. In code:</p>
+<ul>
+<li><code>_linearisation(H, W)</code> returns s<sub>k</sub> = log<sub>2</sub>e / (interference<sub>k</sub> + 1) and the constant
+    c<sub>k</sub>.</li>
+<li>The matrix X<sub>k</sub><sup>(l)</sup> of (50) is just s<sub>k</sub>H<sub>k</sub>.</li>
+<li>The problem is built once with <code>cp.Parameter</code>s, and each iteration only updates s, c (and B, Γ).</li>
+<li>The rank constraint is dropped (semidefinite relaxation).</li>
+</ul>
+<p><strong>Choosing B<sub>k</sub>.</strong> In the first SCA iteration the code walks up the ladder
+<code>B_ladder × M<sub>t</sub></code> and keeps the first B for which the problem is solvable. If none is, it retries with
+Γ = 0 and logs <code>qos_dropped</code>.</p>
+<h3>Stage 2: IRM (52)–(55), one user at a time</h3>
+<p>The SCA solution may not be rank one. For each user c whose W<sub>c</sub> has λ<sub>2</sub>/tr &gt; ε<sub>2</sub>, the code solves
+(54) repeatedly:</p>
+<ul>
+<li>the other users' matrices stay fixed at the SCA solution;</li>
+<li>it adds the LMI r·I − V<sup>H</sup>M<sub>c</sub>V ⪰ 0, where V spans all eigenvectors except the dominant one;</li>
+<li>it penalises r with weight w<sup>q</sup>.</li>
+</ul>
+<p>As r → 0, all eigenvalues except the dominant one vanish, so M<sub>c</sub> becomes rank one. Implemented in
+<code>_irm_single_user</code>. In practice the SCA solution is almost always rank one already, and IRM is then skipped
+(<code>info["irm_skipped"]</code>).</p>
+<h3>Output</h3>
+<p>w<sub>k</sub> = √λ<sub>max</sub> · v<sub>max</sub> of each final matrix. <code>info</code> records the SCA and IRM iteration
+counts and times, B, qos_dropped, and λ<sub>2</sub>/tr per user (0 means exactly rank one).</p>
+<h3>Speed-ups (exact)</h3>
+<ul>
+<li><code>_coverage_constraints</code>: the lag-sum auxiliary variable (see <a href="models.html">models</a>).</li>
+<li><code>_coverage_constraints_rotated</code>: in IRM the variable is Y = U<sup>H</sup>M<sub>c</sub>U. The coverage rows use
+    whichever of b<sup>H</sup>Yb (when there are few points) or lag sums (when there are many) is smaller.</li>
+<li><code>_psd</code>: symmetrises solver output and clips round-off negative eigenvalues, so warm starts are valid.</li>
+</ul>
+<div class="note">Typos fixed here: the sign of the penalty in (54), V<sup>T</sup>→V<sup>H</sup> in (54e), and the
+linearisation point in (55). See <a href="../guide/assumptions.html">assumptions</a>.</div>
+<h3>The <code>job</code> dictionary</h3>
+<table>
+<tr><th>Key</th><th>Content</th></tr>
+<tr><td><code>H</code></td><td>list of K matrices ĥĥ<sup>H</sup>/σ² (predicted)</td></tr>
+<tr><td><code>coverage</code></td><td>per user: (lag phasors of O, of the centre, steering vectors of O, of the centre)</td></tr>
+<tr><td><code>lag_op</code></td><td>sparse lag operator of the UPA</td></tr>
+<tr><td><code>P_max</code>, <code>gamma</code>, <code>B_values</code></td><td>power budget, QoS floor, B ladder (absolute)</td></tr>
+<tr><td><code>steer</code>, <code>W_init</code></td><td>steering vectors (cold start) or previous matrices (warm start)</td></tr>
+<tr><td><code>cfg</code></td><td>plain dict of solver settings (so the job can be sent to another process)</td></tr>
+</table>
+
+<h2><code>coalition.py</code>: Algorithm 2</h2>
+<table>
+<tr><th>Function</th><th>Paper</th><th>Does</th></tr>
+<tr><td><code>initial_preference</code></td><td>Sec. IV-B, first paragraph</td><td>Each user picks the nearest active UAV within 100 m. While a UAV has more than K<sub>max</sub> users, its farthest user moves to the next-nearest UAV with room, or is left unconnected.</td></tr>
+<tr><td><code>coalition_rate</code></td><td>(56)</td><td>R<sub>u</sub>(A<sub>u</sub>) with steering beams toward the predicted positions and water-filling power (the paper's “simplified beam design”)</td></tr>
+<tr><td><code>water_filling</code></td><td>[27]</td><td>max Σ log(1+g<sub>k</sub>p<sub>k</sub>) s.t. Σp<sub>k</sub> = P</td></tr>
+<tr><td><code>coalition_game</code></td><td>Alg. 2, (57)</td><td>Users, in random order, move to the coalition that most increases R<sub>i</sub>(A<sub>i</sub>∖k)+R<sub>j</sub>(A<sub>j</sub>∪k), respecting K<sub>max</sub> and the radius. Stops when a round gains less than ε<sub>3</sub>.</td></tr>
+<tr><td><code>to_matrix</code></td><td>(1)</td><td>int array <code>assign</code> → U×K indicator matrix P</td></tr>
+</table>
+<p>Each switch strictly increases the total rate, and the number of assignments is finite, so the game always stops at a
+stable point. That is the paper's convergence argument.</p>
+
+<h2><code>direction.py</code>: mobile UAV planning</h2>
+<ul>
+<li><code>plan_targets</code>:
+  <ul>
+  <li>Detected but unconnected users are split among the mobile UAVs by proximity, and each UAV heads for the Fermat
+      point of its group.</li>
+  <li>A mobile UAV with no such users heads for the Fermat point of its own coalition.</li>
+  <li>With neither, it hovers.</li>
+  </ul></li>
+<li><code>fermat_point</code>: the geometric median, found with Nelder–Mead (MATLAB's <code>fminsearch</code>, as the paper uses).</li>
+<li><code>step_toward</code>: moves at most v<sup>U</sup>ΔT = 0.3 m toward the target per slot and returns the velocity, which the
+    mobile model (37) needs.</li>
+</ul>
+
+<h2>Try it</h2>
+<pre><code>python -m isac_uav beam               # Alg. 1, 3 users, prints iterations, B, rank, rates
+python -m isac_uav beam --sigma 2     # wider ellipses: larger B, lower rate
+python -m isac_uav load --kmax 2      # Alg. 2 with a tight load limit
+python -m isac_uav plan</code></pre>
+<p>Tests: <code>test_sca_irm_returns_rank_one_feasible_beams</code> (slow), <code>test_water_filling_sums_to_power</code>,
+<code>test_fermat_point_of_right_triangle</code>, <code>test_initial_preference_respects_kmax_and_radius</code>.</p>
+</main>
+</body>
+</html>

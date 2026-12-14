@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>plotting/ — figures</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><a href="../index.html">Home</a> › <a href="../guide/architecture.html">Architecture</a> › <strong>plotting</strong> &nbsp; | <a href="config.html">config</a><a href="models.html">models</a><a href="tracking.html">tracking</a><a href="optimization.html">optimization</a><a href="simulation.html">simulation</a><a href="../api/isac_uav/plotting.html">API</a></header>
+<main>
+<h1><code>isac_uav/plotting/figures.py</code></h1>
+<p class="sub">One function per figure of Sec. V. Each takes the cached result of the matching <code>run_fig*</code>, draws it, saves a PNG in <code>results/figures/</code>, and returns the Matplotlib figure.</p>
+
+<table>
+<tr><th>Function</th><th>Input</th><th>Draws</th><th>File</th></tr>
+<tr><td><code>fig3(log, cfg)</code></td><td><code>run_fig3</code></td><td>UAV/user positions and service links at three slots</td><td><code>fig3_load_change.png</code></td></tr>
+<tr><td><code>fig4(res, curves)</code></td><td><code>run_fig4_fig5</code></td><td>mean sum rate vs number of users</td><td><code>fig4_rate_vs_users.png</code></td></tr>
+<tr><td><code>fig5(res, curves)</code></td><td><code>run_fig4_fig5</code> (16 users)</td><td>CCDF of the per-user rate</td><td><code>fig5_ccdf.png</code></td></tr>
+<tr><td><code>fig6(res)</code></td><td><code>run_fig6</code></td><td>sum rate per slot with/without DP, plus the mobile UAVs' rates</td><td><code>fig6_direction_planning.png</code></td></tr>
+<tr><td><code>fig7(res)</code></td><td><code>run_fig7_fig9</code></td><td>confidence ellipses: per slot, per confidence level, proposed vs feedback</td><td><code>fig7_confidence_ellipses.png</code></td></tr>
+<tr><td><code>fig8(res)</code></td><td><code>run_fig8</code></td><td>sum rate per slot for each array size</td><td><code>fig8_array_size.png</code></td></tr>
+<tr><td><code>fig9(res, cfg)</code></td><td><code>run_fig7_fig9</code></td><td>3-D beampatterns of the slot-1 and slot-3 beams</td><td><code>fig9_beampattern.png</code></td></tr>
+<tr><td><code>beampattern(w, Mx, My, el, az)</code></td><td>a beam</td><td>gain over an (elevation, azimuth) grid; helper for Fig. 9</td><td>—</td></tr>
+</table>
+
+<h2>Style</h2>
+<ul>
+<li>Series colours are a colour-vision-deficiency-safe palette.</li>
+<li>Every series also has its own marker or line style, so the figures still read in greyscale.</li>
+<li>Legends sit outside the data area when the curves overlap (Fig. 6).</li>
+</ul>
+
+<h2>Redrawing</h2>
+<pre><code>python -m isac_uav figure fig3 fig4 fig5 fig6 fig7 fig8 fig9</code></pre>
+<p>This only reads the cache, so it takes seconds. To change how a figure looks, edit its function here and redraw; no
+recomputation is needed.</p>
+</main>
+</body>
+</html>

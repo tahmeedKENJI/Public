@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>models/ — physics</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><a href="../index.html">Home</a> › <a href="../guide/architecture.html">Architecture</a> › <strong>models</strong> &nbsp; | <a href="config.html">config</a><a href="tracking.html">tracking</a><a href="optimization.html">optimization</a><a href="simulation.html">simulation</a><a href="plotting.html">plotting</a><a href="../api/isac_uav/models.html">API</a></header>
+<main>
+<h1><code>isac_uav/models/</code>: the physics</h1>
+<p class="sub">Paper Sec. II-A and II-B, eqs. (4)–(24). Pure functions: given angles, distances and beams, return gains, SINRs, SNRs and covariances. No time, no state.</p>
+
+<h2>Angle convention (read this first)</h2>
+<p>Following Fig. 2, θ is the <strong>elevation measured from the +z axis</strong> and φ is the azimuth from +x. A UAV
+at height 100 m looks <em>down</em> at its users, so every user has θ ∈ (90°, 180°). The Fig. 7 user, for instance, is
+at θ = 138°, φ = 60°. Everything in <code>geometry.py</code> follows this convention:</p>
+<ul>
+<li><code>relative_spherical(uav, user)</code> → (θ, φ, d)</li>
+<li><code>spherical_to_cartesian(uav, θ, φ, d)</code> → its inverse</li>
+<li><code>horizontal_distance</code> → used for the 100 m service radius</li>
+<li><code>wrap_angle</code> → maps angles to (−π, π]</li>
+</ul>
+
+<h2><code>antenna.py</code>: the UPA</h2>
+<table>
+<tr><th>Code</th><th>Paper</th><th>What it computes</th></tr>
+<tr><td><code>UPA(Mx, My, spacing)</code></td><td>Sec. II-A</td><td>element indices (m<sub>x</sub>, m<sub>y</sub>), ordered so that <code>np.kron(a_x, a_y)</code> gives the same vector</td></tr>
+<tr><td><code>UPA.steering(θ, φ)</code></td><td>(6)</td><td>a<sub>m</sub> = exp(−j π (m<sub>x</sub> sinθ cosφ + m<sub>y</sub> sinθ sinφ)); vectorised over arrays of angles</td></tr>
+<tr><td><code>UPA.gain(w, θ, φ)</code></td><td>—</td><td>|a<sup>H</sup>(θ, φ) w|<sup>2</sup>, the beam gain toward a direction</td></tr>
+<tr><td><code>UPA.lag_op</code>, <code>lag_phasors</code></td><td>(45h), speed-up</td><td>exact identity a<sup>H</sup>Wa = E·(lag sums of W); see below</td></tr>
+</table>
+<h3>The lag identity, in one paragraph</h3>
+<p>a<sup>H</sup>Wa = Σ<sub>i,j</sub> a<sub>i</sub><sup>*</sup> W<sub>ij</sub> a<sub>j</sub>, and a<sub>i</sub><sup>*</sup>a<sub>j</sub>
+depends only on the index difference (m<sub>x,j</sub>−m<sub>x,i</sub>, m<sub>y,j</sub>−m<sub>y,i</sub>). So we can first add up W
+along each of the 11×11 = 121 differences ("lags"), and then any a<sup>H</sup>Wa is a 121-term dot product. With hundreds of
+coverage directions per user, this shrinks the constraint matrix ≈ 10×. <code>tests/test_building_blocks.py::test_lag_identity_for_coverage_constraint</code>
+checks the identity numerically.</p>
+
+<h2><code>channel.py</code>: communication</h2>
+<table>
+<tr><th>Code</th><th>Paper</th><th>Formula</th></tr>
+<tr><td><code>path_loss_db(fc, d, η)</code></td><td>(5)</td><td>32.4 + 20 lg f<sub>c</sub>[MHz] + 20η lg d[km] → 61.94 dB at 1 m, 30 GHz (Table III's α)</td></tr>
+<tr><td><code>los_channel(upa, α, λ, θ, φ, d)</code></td><td>(4), (43)</td><td>h = √α / d · e<sup>j2πd/λ</sup> · a(θ, φ). Call it with true angles for (4), with predicted ones for (43).</td></tr>
+<tr><td><code>omni_sinr(α, p, d, K<sub>u</sub>, σ²)</code></td><td>(8)</td><td>each of K<sub>u</sub> users gets p/K<sub>u</sub>; the other K<sub>u</sub>−1 streams interfere. α<sub>0</sub><sup>2</sup> is read as α.</td></tr>
+<tr><td><code>directional_sinr(H, W, σ²)</code></td><td>(9)</td><td>|h<sub>k</sub><sup>H</sup>w<sub>k</sub>|² / (Σ<sub>i≠k</sub>|h<sub>k</sub><sup>H</sup>w<sub>i</sub>|² + σ²), for the users of one UAV only (FDMA)</td></tr>
+<tr><td><code>rate(sinr)</code></td><td>(10), (44)</td><td>log<sub>2</sub>(1 + SINR)</td></tr>
+</table>
+<div class="note">Eq. (8) caps the omni-slot SINR at 1/(K<sub>u</sub>−1) when K<sub>u</sub> &gt; 1, whatever the power. This is why our
+omni-slot dips in Fig. 6 are deeper than the paper's (see <a href="../guide/results.html">results</a>).</div>
+
+<h2><code>sensing.py</code>: radar echoes and how accurate they are</h2>
+<p>The chain, in the order the code applies it:</p>
+<div class="flow">reflection_coeff     g = √β / d²                                   (after eq. 12)
+      │
+snr0_omni            SNR0 = p |g|² / σ²                            omni slot
+snr0_directional     SNR0 = |g|² Σ_i |a^H w_i|² / σ²               eq. (15): ALL beams of the UAV illuminate the user
+      │
+snr1                 SNR1 = SNR0 |b^H(predicted) b(true)|² / Mr    eq. (17): receive beam steered at the prediction
+      │
+crlb_angles          C = 6/(N_sam² Mr SNR0) for the spatial frequencies (19),
+                     mapped to (θ, φ) through the Jacobian of (20)  → 2×2 covariance (21)-(22)
+crlb_delay           3 / (2π² B² χ)                                (23),  χ = SNR1·ΔT·B_bw
+crlb_doppler         1 / ((2π)² ΔT² f_s χ)                         (24)
+      │
+measurement_covariance   R = diag-block [angles, (c/2)²·var τ, (λ/2)²·var μ], with floors
+true_measurement         m = (θ, φ, d, v sinθ cos(φ − φ_v))         eqs. (13)-(14), rescaled units
+draw_measurement         m + N(0, R)</div>
+<p>Run <code>python -m isac_uav sensing</code> to see each stage's value for the Fig. 7 geometry. The headline is that the omni
+echo is ≈ 15 dB weaker than the directional one, so the angle error drops from ≈ 2° to ≈ 0.3° once a beam points at the user.
+That gap is the reason the O2D protocol exists.</p>
+
+<h2>Tests for this package</h2>
+<ul>
+<li><code>test_steering_is_kronecker_product_eq6</code></li>
+<li><code>test_lag_identity_for_coverage_constraint</code></li>
+<li><code>test_path_loss_matches_table_iii</code></li>
+<li><code>test_sinr_single_user_is_snr</code></li>
+<li><code>test_crlb_calibration_reproduces_fig7_slot1</code></li>
+</ul>
+</main>
+</body>
+</html>

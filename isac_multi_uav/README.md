@@ -11,7 +11,10 @@ built from the equations and the text of the paper.
 ```
 isac_multi_uav/
 ├── replication.ipynb          <- START HERE: runs every experiment and shows the figures
+├── docs/index.html            <- documentation (HTML, hierarchical)
+├── requirements.txt           pinned dependencies
 ├── isac_uav/                  <- the paper, as a Python package
+│   ├── __main__.py, cli.py    command line: python -m isac_uav <command>
 │   ├── config.py              every parameter, tagged [Table III] / [Sec. V] / [ASSUMED]
 │   ├── models/                Sec. II-A/B: what the physics is
 │   │   ├── antenna.py           UPA steering vector, eq. (6)
@@ -33,6 +36,7 @@ isac_multi_uav/
 │   │   └── parallel.py          UAVs (or Monte-Carlo runs) in parallel processes
 │   └── plotting/figures.py    one function per figure of Sec. V
 ├── scripts/
+│   ├── setup_env.sh           create .venv, install requirements, run tests
 │   ├── precompute.py          fill results/cache from the command line (long)
 │   └── build_notebook.py      regenerates replication.ipynb
 ├── tests/                     one test per claim about an equation (python -m pytest tests)
@@ -42,18 +46,70 @@ isac_multi_uav/
     └── logs/                  precompute logs
 ```
 
+## Documentation
+
+Open **`docs/index.html`** in a browser. It is a hierarchy of HTML pages:
+
+* **Overview** (`docs/index.html`).
+* **Guides**: architecture and design philosophy, execution flow, reading guide, setup and CLI,
+  tools, assumptions and deviations, results.
+* **Per-package pages**: map every equation to the function that implements it.
+* **API reference** (`docs/api/`): generated from the docstrings.
+
+## Setting up
+
+```bash
+cd isac_multi_uav
+```
+
+```bash
+bash scripts/setup_env.sh
+```
+
+```bash
+source .venv/bin/activate
+```
+
+`setup_env.sh` creates `.venv/`, installs the pinned `requirements.txt` (Python 3.13), registers a Jupyter
+kernel `isac-uav`, prints the tool versions and runs the tests.
+
 ## Running it
 
+Everything is reachable from one command, `python -m isac_uav <command>`, one step of the paper at a time:
+
 ```bash
-pip install numpy scipy cvxpy matplotlib nbformat pytest
+python -m isac_uav params            # every parameter and its source
 ```
 
 ```bash
-cd isac_multi_uav && python -m pytest tests
+python -m isac_uav sensing           # eqs. (15)-(24)
 ```
 
 ```bash
-cd isac_multi_uav && python scripts/precompute.py
+python -m isac_uav track             # EKF on the Fig. 7 user
+```
+
+```bash
+python -m isac_uav beam              # Algorithm 1 for one UAV
+```
+
+```bash
+python -m isac_uav load              # Algorithm 2
+```
+
+```bash
+python -m isac_uav slot --slots 3    # the full O2D protocol, slot by slot
+```
+
+```bash
+python -m isac_uav figure fig7       # redraw a figure from the cache
+```
+
+`python -m isac_uav --help` lists all commands; `docs/guide/cli.html` explains each one.
+To fill the whole cache (hours):
+
+```bash
+python scripts/precompute.py
 ```
 
 Then open `replication.ipynb`. With the cache in place the notebook runs in about a minute;
@@ -150,8 +206,9 @@ about 6 hours of wall time on 4 cores (Fig. 4 alone took 4.9 h). Monte-Carlo cou
 | Fig. 6 | 100 slots | 100 slots, 1 drop |
 | Fig. 8 | 10 slots | 10 slots, 1 drop |
 
-To use more, change `FIG4_N_MC` / `FIG5_N_MC` in `scripts/precompute.py` (and the same names in the
-notebook), delete the matching `results/cache/*.pkl`, and rerun.
+To use more, change `FIG4_N_MC` / `FIG5_N_MC` / `FIG6_SLOTS` in `isac_uav/simulation/experiments.py`
+(the CLI, `scripts/precompute.py` and the notebook all read them there) and rerun; the cache file names
+include these numbers, so old results are not overwritten.
 
 ## Results: paper vs replication
 

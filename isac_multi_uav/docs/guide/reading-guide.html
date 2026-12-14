@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading guide</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><a href="../index.html">Home</a> › <strong>Reading guide</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="execution-flow.html">Execution flow</a><a href="cli.html">CLI</a><a href="tools.html">Tools</a><a href="assumptions.html">Assumptions</a><a href="results.html">Results</a></header>
+<main>
+<h1>Reading guide</h1>
+<p class="sub">How to read the paper and the code together.</p>
+
+<h2>Top-down or bottom-up?</h2>
+<p><strong>Both, in two passes.</strong></p>
+<ul>
+<li><strong>Pass 1, top-down, about 1 hour, paper only.</strong> Read the abstract, Fig. 1 (the network) and the
+    frame diagram (O2D). Then read the contribution list at the end of Sec. I, the problem statement (45), and the
+    paragraph at the start of Sec. IV that splits (45) into three sub-problems. Finally, look at Figs. 4, 6 and 8
+    and read their captions. Skip every derivation. The goal is one sentence for each of: <em>what is decided</em>
+    (load, beams, UAV motion), <em>with what knowledge</em> (EKF predictions with uncertainty), and <em>why it is
+    hard</em> (non-convex, coupled, and the knowledge is imperfect).</li>
+<li><strong>Pass 2, bottom-up, paper and code side by side.</strong> Follow the order below. Each step is one
+    stretch of the paper, one file, and one CLI command that runs exactly that piece. Read the equations, read the
+    function, run the command, and check the numbers are plausible. Only then move on.</li>
+</ul>
+<p>The reason: a systems paper's equations build on each other. The SINR needs the channel, the channel needs the
+steering vector, the coverage constraint needs the EKF covariance, which needs the CRLB, which needs the echo SNR.
+Read top-down and you meet symbols that are not defined yet. Read only bottom-up and you lose the reason anything
+is being computed. Pass 1 gives you the reason; pass 2 gives you the mechanics.</p>
+
+<h2>Pass 2: the reading order</h2>
+<table>
+<tr><th>#</th><th>Paper</th><th>Code</th><th>Run</th><th>What to convince yourself of</th></tr>
+<tr><td>1</td><td>Table III, Sec. V first paragraphs</td><td><code>config.py</code></td><td><code>params</code></td>
+    <td>You know where every number comes from, and which are <span class="tag">[ASSUMED]</span>.</td></tr>
+<tr><td>2</td><td>Fig. 2, eq. (6)</td><td><code>models/geometry.py</code>, <code>models/antenna.py</code></td><td><code>steering</code></td>
+    <td>θ is measured from the +z axis, so a ground user has θ &gt; 90°. Gain is M<sub>t</sub> = 36 on target and falls off off-axis.</td></tr>
+<tr><td>3</td><td>eqs. (4), (5), (8)–(10)</td><td><code>models/channel.py</code></td><td>notebook §2</td>
+    <td>Path loss at 1 m is 61.94 dB (= α in Table III). With one user, SINR reduces to SNR.</td></tr>
+<tr><td>4</td><td>eqs. (12)–(24)</td><td><code>models/sensing.py</code></td><td><code>sensing</code></td>
+    <td>The omni echo is weak, so the angle error is about 2°; a beam on the user gives about 0.3°. That is why O2D works.</td></tr>
+<tr><td>5</td><td>eqs. (11), (13)–(14), (37)–(38)</td><td><code>tracking/evolution.py</code></td><td>tests</td>
+    <td>g(·) moves a user one slot along a straight line; h(·) turns a state into (θ, φ, range, radial velocity).</td></tr>
+<tr><td>6</td><td>eqs. (25)–(34)</td><td><code>tracking/ekf.py</code></td><td><code>track</code></td>
+    <td>The first measurement gives position, the second gives heading, the third starts the EKF. The ellipse shrinks slot by slot (Fig. 7).</td></tr>
+<tr><td>7</td><td>eqs. (35)–(36), (39)–(42), (45h)</td><td><code>tracking/beam_coverage.py</code></td><td><code>coverage</code></td>
+    <td>The covariance becomes a 99 % ellipse, and the ellipse becomes a grid of directions the beam must cover.</td></tr>
+<tr><td>8</td><td>(43)–(46), Sec. IV-A, Alg. 1</td><td><code>optimization/sca_irm.py</code></td><td><code>beam</code></td>
+    <td>SCA makes the rate concave; IRM forces rank one; the output is one beam vector per user.</td></tr>
+<tr><td>9</td><td>Sec. IV-B, (56)–(57), Alg. 2</td><td><code>optimization/coalition.py</code></td><td><code>load</code></td>
+    <td>Users switch UAV only if the total rate increases; unconnected users get picked up.</td></tr>
+<tr><td>10</td><td>Sec. IV-C</td><td><code>optimization/direction.py</code></td><td><code>plan</code></td>
+    <td>A mobile UAV heads for the Fermat point of its target users.</td></tr>
+<tr><td>11</td><td>Sec. II-A (O2D), Fig. 1</td><td><code>simulation/o2d.py</code> <code>Simulator.step</code></td><td><code>slot</code></td>
+    <td>Everything above, in order, once per slot (see <a href="execution-flow.html">execution flow</a>).</td></tr>
+<tr><td>12</td><td>Sec. V</td><td><code>simulation/experiments.py</code>, <code>plotting/figures.py</code></td><td><code>figure figN</code></td>
+    <td>Each figure is one <code>run_fig*</code> plus one plot function. Compare with <a href="results.html">results</a>.</td></tr>
+</table>
+<p>The “Run” column means <code>python -m isac_uav &lt;command&gt;</code>; see <a href="cli.html">CLI</a>.</p>
+
+<h2>Reading tips for this kind of paper</h2>
+<ul>
+<li><strong>Write down the dimensions of every symbol</strong> the first time you meet it: is it a scalar, an M<sub>t</sub>-vector or
+    an M<sub>t</sub>×M<sub>t</sub> matrix? Most confusion in beamforming papers is a hidden outer product
+    (W<sub>k</sub> = w<sub>k</sub>w<sub>k</sub><sup>H</sup>). In code, a shape error tells you immediately.</li>
+<li><strong>Separate what the system <em>knows</em> from what is <em>true</em>.</strong> The paper uses hats and bars
+    (ĥ, ē). In code, compare <code>preds[k]</code> (known) with <code>_true_relative</code> (true).</li>
+<li><strong>Look for the convexification.</strong> Every SCA/IRM paper has one step where a non-convex term is replaced by a
+    bound (here eq. 49) and one where a rank constraint is relaxed (here (52)–(54)). Everything else is bookkeeping.</li>
+<li><strong>Unspecified is not the same as unimportant.</strong> Whenever the paper says “as small as possible”, “some users” or
+    “randomly”, the code had to choose. Those choices are on the <a href="assumptions.html">assumptions page</a>, and several of
+    them move the results.</li>
+<li><strong>Typos exist.</strong> A sign flip in (54) and V<sup>T</sup> where V<sup>H</sup> is meant were both found because
+    the code would not behave as the text described. When the code disagrees with an equation, check the text around it
+    first.</li>
+</ul>
+
+<h2>Reading the code</h2>
+<ul>
+<li>Start each file at its module docstring: it says which part of the paper the file covers and lists any deviations.</li>
+<li>Search for <code>eq. (</code> to jump between paper and code.</li>
+<li>Functions whose names start with <code>_</code> are internal helpers. On a first pass, read only the public functions.</li>
+<li>The tests (<code>tests/test_building_blocks.py</code>) are the shortest possible examples of how each function is called.</li>
+</ul>
+</main>
+</body>
+</html>

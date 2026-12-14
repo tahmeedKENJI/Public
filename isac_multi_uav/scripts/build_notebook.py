@@ -162,9 +162,10 @@ use fewer (raise them if you have time — the functions take `n_mc`).
 """)
 
 code(r"""
-FIG4_N_MC = 1      # Monte-Carlo drops per point of Fig. 4
-FIG5_N_MC = 4      # extra 16-user drops for Fig. 5 (paper: 200); Fig. 4's 16-user drop is added
-FIG6_SLOTS = 100   # paper: 100 slots = 10 frames
+# compute budget, shared with the CLI and scripts/precompute.py (edit them in experiments.py)
+FIG4_N_MC = X.FIG4_N_MC    # Monte-Carlo drops per point of Fig. 4
+FIG5_N_MC = X.FIG5_N_MC    # extra 16-user drops for Fig. 5 (paper: 200); Fig. 4's 16-user drop is added
+FIG6_SLOTS = X.FIG6_SLOTS  # paper: 100 slots = 10 frames
 """)
 
 md(r"""

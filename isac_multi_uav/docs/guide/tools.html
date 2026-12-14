@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools used</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><a href="../index.html">Home</a> › <strong>Tools</strong> &nbsp; | <a href="architecture.html">Architecture</a><a href="execution-flow.html">Execution flow</a><a href="reading-guide.html">Reading guide</a><a href="cli.html">CLI</a><a href="assumptions.html">Assumptions</a><a href="results.html">Results</a></header>
+<main>
+<h1>Tools used</h1>
+<p class="sub">What each tool does in this replication, and why it was picked. Exact versions are in <code>requirements.txt</code>; <code>python -m isac_uav env</code> prints the installed ones.</p>
+
+<h2>Overview</h2>
+<table>
+<tr><th>Tool</th><th>Role here</th><th>Paper's equivalent</th></tr>
+<tr><td>Python 3.13</td><td>language</td><td>MATLAB</td></tr>
+<tr><td>NumPy</td><td>complex vectors and matrices: steering vectors, channels, EKF algebra</td><td>MATLAB core</td></tr>
+<tr><td>SciPy</td><td>chi-square quantile (ellipses), Nelder–Mead (Fermat point), sparse matrices</td><td><code>chi2inv</code>, <code>fminsearch</code></td></tr>
+<tr><td>CVXPY</td><td>writing the convex problems (51) and (54) as they appear on paper</td><td>CVX</td></tr>
+<tr><td>SCS</td><td>the solver that CVXPY calls for those semidefinite programs</td><td>SDPT3 / SeDuMi / MOSEK under CVX</td></tr>
+<tr><td>Matplotlib</td><td>all figures</td><td>MATLAB plotting</td></tr>
+<tr><td>Jupyter (nbformat, nbconvert, ipykernel)</td><td>the narrated notebook; executing it headless</td><td>—</td></tr>
+<tr><td>pytest</td><td>unit tests that check equations</td><td>—</td></tr>
+<tr><td>pdoc</td><td>API reference (<code>docs/api/</code>) from the docstrings</td><td>—</td></tr>
+<tr><td><code>concurrent.futures</code> (standard library)</td><td>one process per UAV / per Monte-Carlo run</td><td>“the UAVs solve in parallel”</td></tr>
+<tr><td><code>pickle</code> (standard library)</td><td>experiment cache in <code>results/cache/</code></td><td>—</td></tr>
+<tr><td><code>argparse</code> (standard library)</td><td>the CLI</td><td>—</td></tr>
+</table>
+
+<h2>The ones worth understanding</h2>
+<h3>CVXPY: turning a convex problem into code</h3>
+<p>CVXPY lets you write an optimisation problem almost exactly as the paper prints it, and checks that it is
+convex (“disciplined convex programming”). Problem (51) in <code>sca_irm.py</code> reads:</p>
+<pre><code>W = [cp.Variable((M, M), hermitian=True) for _ in range(K)]     # W_k
+R_tilde = [cp.log(total_k)/np.log(2) - s[k]*interf_k - c[k] ...] # eq. (49)
+cons  = [sum(trW) &lt;= P_max]                                       # (45a)
+cons += [Wk &gt;&gt; 0 for Wk in W]                                     # (45b)  "&gt;&gt; 0" means PSD
+cons += [R_tilde[k] &gt;= Gamma ...]                                 # (45d)
+cons += coverage constraints                                      # (45h)
+cp.Problem(cp.Maximize(sum(R_tilde)), cons).solve(solver="SCS")</code></pre>
+<p>Two features matter for speed:</p>
+<ul>
+<li><strong><code>cp.Parameter</code></strong>: the problem is built once, and each SCA iteration only changes the
+    numbers s<sub>k</sub>, c<sub>k</sub> and B.</li>
+<li><strong>Auxiliary variables</strong>: these keep the matrices the solver sees small. See the “exact
+    reformulations” on the <a href="assumptions.html">assumptions page</a>.</li>
+</ul>
+<div class="note">If CVXPY refuses a problem with a <code>DCPError</code>, the formulation is not convex in the form you
+wrote it. That is useful feedback when you formulate your own problems.</div>
+
+<h3>SCS: why not the default solver?</h3>
+<p>CVXPY's default for these problems, Clarabel, is an interior-point method. It is very accurate, but took
+150–240 s per problem here because of the large PSD cones. SCS (a first-order splitting method) took 15–30 s at
+tolerance 1e-4. SCS's answers carry about 1e-2 relative noise, which is why the SCA stopping threshold
+ε<sub>1</sub> is 2e-2 rather than something tiny. If you have a MOSEK licence, changing <code>solver</code> in
+<code>config.py</code> is enough to try it.</p>
+
+<h3 id="pytest">pytest: tests as claims about equations</h3>
+<p>Each test in <code>tests/test_building_blocks.py</code> states one fact that must hold if an equation is
+implemented right. For example:</p>
+<ul>
+<li>the steering vector equals the Kronecker product;</li>
+<li>path loss at 1 m is 61.94 dB;</li>
+<li>a static user's state predicted by eq. (11) matches straight-line motion;</li>
+<li>the SCA-IRM beams are rank one and satisfy the power budget.</li>
+</ul>
+<p>The test marked <code>slow</code> (SCA-IRM) is skipped by <code>pytest -m "not slow"</code>.</p>
+
+<h3>Process pool: parallelism the paper also uses</h3>
+<p>Because the UAVs use different frequency bands (FDMA), each UAV's beam problem is independent. The paper notes
+they are solved in parallel, and <code>simulation/parallel.py</code> does the same with a
+<code>ProcessPoolExecutor</code>. Processes are used rather than threads because the solver holds the
+interpreter lock. Monte-Carlo runs (Figs. 4, 5, 8) are parallelised the same way.</p>
+
+<h3>nbformat / nbconvert: a notebook you can diff</h3>
+<p><code>scripts/build_notebook.py</code> writes <code>replication.ipynb</code> with nbformat.
+<code>python -m isac_uav notebook</code> executes it headless with nbconvert, which proves that it runs from top
+to bottom.</p>
+
+<h3>pdoc: documentation that cannot go stale</h3>
+<p><code>python -m isac_uav docs</code> reads every docstring in the package and writes <code>docs/api/</code>.
+The hand-written pages (the one you are reading) explain <em>why</em>; the generated pages show <em>what</em> is
+currently in the code.</p>
+
+<h2>Tools deliberately not used</h2>
+<ul>
+<li><strong>MATLAB/CVX:</strong> the paper's toolchain is not free. CVXPY expresses the same problems one-to-one.</li>
+<li><strong>A deep-learning framework:</strong> nothing in the paper is learned.</li>
+<li><strong>A simulation framework</strong> (ns-3 and similar): the paper's network is an analytic model; a
+    100-line <code>Simulator</code> class is easier to check than a framework.</li>
+</ul>
+</main>
+</body>
+</html>

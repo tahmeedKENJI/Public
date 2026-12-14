@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISAC multi-UAV replication — documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><strong>Documentation</strong> &nbsp; <a href="index.html">Home</a><a href="guide/architecture.html">Architecture</a><a href="guide/execution-flow.html">Execution flow</a><a href="guide/reading-guide.html">Reading guide</a><a href="guide/cli.html">CLI</a><a href="api/isac_uav.html">API</a></header>
+<main>
+<h1>Replicating “Beamforming-Based Achievable Rate Maximization in ISAC System for Multi-UAV Networking”</h1>
+<p class="sub">S. Zhou, L. Xiang, K. Yang, K.-K. Wong, D. O. Wu — IEEE Trans. Wireless Commun., vol. 25, 2026. A Python replication written from the paper's text alone.</p>
+
+<div class="note"><strong>How these documents are organised.</strong> This page is the overview. Each card below opens
+a <em>level 2</em> page about one question (how is it organised? how does it run? how do I read it?).
+Those pages link down to <em>level 3</em> pages, one per code package, that map every equation to the function
+that implements it. At the bottom is <em>level 4</em>, the API reference generated from the docstrings in the
+code itself. Read top-down and stop at the depth you need.</div>
+
+<h2>What the paper does, in five sentences</h2>
+<ol>
+<li>Six UAVs (four hovering, two moving) serve ground users with mmWave beams. Each UAV's antenna array both
+    <em>communicates</em> with users and <em>senses</em> them from the radar echo of the same signal (ISAC).</li>
+<li>Time is split into frames of 10 slots. Slot 1 is an omnidirectional sweep that finds users. Slots 2–10 use
+    narrow beams aimed where an extended Kalman filter (EKF) predicts each user will be (the “O2D” protocol).</li>
+<li>Each prediction is uncertain. The EKF covariance gives a 99 % confidence ellipse, and the beam must be strong
+    enough everywhere in that ellipse (the “beam coverage” constraint).</li>
+<li>The sum rate is maximised in three steps per slot:
+    <ul>
+    <li>a coalition game decides which UAV serves which user (Alg. 2);</li>
+    <li>each UAV designs its beams with SCA followed by iterative rank minimisation (Alg. 1);</li>
+    <li>the mobile UAVs fly toward the Fermat point of users who are poorly served.</li>
+    </ul></li>
+<li>Simulations (Figs. 3–9) show this beats fixed loading and a feedback-based (non-sensing) benchmark.</li>
+</ol>
+
+<h2>Start here</h2>
+<div class="cards">
+  <div class="card"><h3><a href="guide/architecture.html">1. Architecture &amp; design philosophy</a></h3>
+    <p>Why the code is split the way it is, the folder layout, and which layer may call which.</p></div>
+  <div class="card"><h3><a href="guide/execution-flow.html">2. Execution flow</a></h3>
+    <p>Where everything starts, and the call chain from the notebook to a single convex solve. Includes a walk through one slot.</p></div>
+  <div class="card"><h3><a href="guide/reading-guide.html">3. Reading guide</a></h3>
+    <p>How to read the paper and the code side by side, in which order, and what to skip on a first pass.</p></div>
+  <div class="card"><h3><a href="guide/cli.html">4. Setup &amp; command line</a></h3>
+    <p>Create the environment, then run each step from the shell: one equation, one tracker, one beam design, one slot, one figure.</p></div>
+  <div class="card"><h3><a href="guide/tools.html">5. Tools used</a></h3>
+    <p>Python, NumPy, SciPy, CVXPY + SCS, Matplotlib, Jupyter, pytest and pdoc: what each one does here and why it was chosen.</p></div>
+  <div class="card"><h3><a href="guide/assumptions.html">6. Assumptions &amp; deviations</a></h3>
+    <p>Every value the paper does not give, every printed equation we changed (and why), and every reading of the protocol we had to choose.</p></div>
+  <div class="card"><h3><a href="guide/results.html">7. Results vs the paper</a></h3>
+    <p>All seven replicated figures, compared claim by claim, with explanations of where they differ.</p></div>
+</div>
+
+<h2>Package-level details (level 3)</h2>
+<table>
+<tr><th>Package</th><th>Paper section</th><th>Question it answers</th></tr>
+<tr><td><a href="modules/config.html"><code>config.py</code></a></td><td>Table III, Sec. V</td><td>What are the numbers?</td></tr>
+<tr><td><a href="modules/models.html"><code>models/</code></a></td><td>II-A, II-B (eqs. 4–24)</td><td>What is the physics? (array, channel, SINR, echo, CRLB)</td></tr>
+<tr><td><a href="modules/tracking.html"><code>tracking/</code></a></td><td>II-B, II-C (eqs. 11, 25–42)</td><td>What does a UAV know about each user, and how sure is it?</td></tr>
+<tr><td><a href="modules/optimization.html"><code>optimization/</code></a></td><td>III, IV (eqs. 43–57, Algs. 1–2)</td><td>What does the network decide?</td></tr>
+<tr><td><a href="modules/simulation.html"><code>simulation/</code></a></td><td>II-A (O2D), V</td><td>How does it all run over time, and how is each figure produced?</td></tr>
+<tr><td><a href="modules/plotting.html"><code>plotting/</code></a></td><td>V</td><td>How is each figure drawn?</td></tr>
+</table>
+<p>Level 4, the API reference: <a href="api/isac_uav.html">api/isac_uav.html</a>. It is generated from the code by
+<code>python -m isac_uav docs</code>, so it always matches the code.</p>
+
+<h2>Thirty-second quick start</h2>
+<pre><code>cd isac_multi_uav
+bash scripts/setup_env.sh          # venv + requirements + tests
+source .venv/bin/activate
+python -m isac_uav steering        # eq. (6), instant
+python -m isac_uav track           # EKF on one user, ~15 s
+python -m isac_uav figure fig7     # redraw a figure from the cache
+jupyter notebook replication.ipynb # everything, top to bottom</code></pre>
+
+<h2>Where things are</h2>
+<pre><code>isac_multi_uav/
+├── replication.ipynb    entry point for people: runs every experiment, shows every figure
+├── isac_uav/            the paper as a Python package (entry point for the shell: python -m isac_uav)
+├── scripts/             setup_env.sh, precompute.py (long runs), build_notebook.py
+├── tests/               one test per checkable claim about an equation
+├── results/             cache/ (pickled runs) · figures/ (PNGs) · logs/
+├── docs/                you are here
+├── requirements.txt     pinned versions
+└── README.md            the same overview in plain text</code></pre>
+
+<footer>The code never copies the authors' code; it is built from the equations and the text.
+Every value the paper does not state is tagged <code>[ASSUMED]</code> in <code>isac_uav/config.py</code>.</footer>
+</main>
+</body>
+</html>
