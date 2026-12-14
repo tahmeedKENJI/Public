@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/tracking/beam_coverage.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/tracking/beam_coverage.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/tracking/beam_coverage.py</code></h1>
+<p class="sub">From "how unsure is the prediction" to "which directions must the beam cover".</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. II-B-4 and II-C-3: eqs. (35)–(36); the coverage set O<sub>u,k</sub> of constraint (45h), Sec. III</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td>NumPy, <code>scipy.stats.chi2</code></td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/o2d.py</code> (<code>_beam_job</code>), <code>plotting/figures.py</code> (Fig. 7), the CLI, tests</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/tracking.html">tracking</a> · <a href="../../api/isac_uav/tracking/beam_coverage.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>The tracker predicts a direction (θ, φ), but with an error Ψ = (Δθ, Δφ) that is roughly Gaussian with
+covariance Σ (2×2). The question is: <strong>where could the user really be, with 99 % probability?</strong></p>
+
+<p>For a 2-D Gaussian, the answer is an <strong>ellipse</strong> around the prediction:</p>
+
+<ul>
+<li>its axes point along the eigenvectors of Σ;</li>
+<li>its semi-axis lengths are √(κ λ<sub>i</sub>), where λ<sub>i</sub> are the eigenvalues and
+κ = χ²<sub>2</sub>(0.99) = 9.21, the 99 % point of a chi-square distribution with 2 degrees of freedom.</li>
+</ul>
+
+<p>This is where the paper's "2√(9.21 λ<sub>i</sub>)" (full axis lengths) comes from.</p>
+
+<p>The beam then has to be <strong>good enough everywhere inside the ellipse</strong>, not just at the centre. To make
+that a finite list of constraints, the ellipse is filled with a grid of directions every 0.5°. That
+grid is the <strong>coverage set O<sub>u,k</sub></strong>.</p>
+
+<ul>
+<li>Sharp tracking gives a small ellipse, a handful of points and a narrow beam.</li>
+<li>Poor tracking gives a big ellipse, hundreds of points and a wide (weaker) beam.</li>
+</ul>
+
+<h2 id="chi2-quantile-confidence"><code>chi2_quantile(confidence)</code></h2>
+
+<p>κ = <code>chi2.ppf(confidence, df=2)</code>: 9.21 for 0.99, 5.99 for 0.95, 4.61 for 0.90.</p>
+
+<h2 id="ellipse-params-sigma-confidence-0-99"><code>ellipse_params(Sigma, confidence=0.99)</code></h2>
+
+<p><strong>What it does.</strong> Returns the semi-axes (major first) and the tilt angle of the major axis.</p>
+
+<pre><code>lam, vec = eigh(Sigma)               # eigen-decomposition, ascending
+sort descending
+semi_axes = sqrt(k * lam)
+tilt      = arctan2(vec[1,0], vec[0,0])
+</code></pre>
+
+<p>The numbers quoted for Fig. 7 (0.116 → 0.032 → 0.017 → 0.013 rad) are the major semi-axes from this function.</p>
+
+<h2 id="ellipse-curve-sigma-confidence-0-99-n-200"><code>ellipse_curve(Sigma, confidence=0.99, n=200)</code></h2>
+
+<p><strong>What it does.</strong> Points on the ellipse boundary, for plotting. It maps a unit circle through the
+Cholesky factor L of Σ (L L<sup>T</sup> = Σ) and scales by √κ.</p>
+
+<h2 id="coverage-points-theta-c-phi-c-sigma-confidence-0-99-res-deg-0-5-max-points-700"><code>coverage_points(theta_c, phi_c, Sigma, confidence=0.99, res_deg=0.5, max_points=700)</code></h2>
+
+<p><strong>What it does.</strong> Returns two arrays (θ, φ): the grid directions inside the ellipse, centred on the
+prediction (θ<sub>c</sub>, φ<sub>c</sub>). The centre itself is always included.</p>
+
+<p><strong>How.</strong></p>
+
+<ol>
+<li>Take the box that encloses the ellipse: half-widths √(κ Σ<sub>11</sub>) and √(κ Σ<sub>22</sub>).</li>
+<li>If the box's grid would have more than <code>max_points</code> points inside the ellipse, coarsen the spacing
+by ×1.25 until it doesn't (an <code>[ASSUMED]</code> cap that keeps the optimisation problem a reasonable size).</li>
+<li>Keep a grid offset δ only if δ<sup>T</sup> Σ<sup>−1</sup> δ ≤ κ, i.e. it lies inside the ellipse.</li>
+</ol>
+
+<p><strong>Watch out.</strong> The grid is in (θ, φ) space, as in the paper, not on the sphere. Near the horizon
+(θ ≈ 90°) or straight down (θ ≈ 180°) a degree of φ covers very different distances on the ground.</p>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>python -m isac_uav coverage --sigma 0.3     # a well-tracked user: a few points
+python -m isac_uav coverage --sigma 3       # a poorly tracked user: hundreds
+</code></pre>
+
+<pre><code>from isac_uav.tracking.beam_coverage import ellipse_params, coverage_points
+import numpy as np
+S = np.diag([np.deg2rad(1.0), np.deg2rad(0.5)])**2
+ellipse_params(S)                            # semi-axes (rad) and tilt
+t, p = coverage_points(np.deg2rad(138), np.deg2rad(60), S); len(t)
+</code></pre>
+
+<h2 id="tests-and-related-pages">Tests and related pages</h2>
+
+<ul>
+<li><code>test_chi2_constant</code>: κ(0.99) = 9.21.</li>
+<li><code>test_coverage_points_inside_ellipse_and_include_centre</code>.</li>
+<li>Next: <a href="../optimization/sca_irm.html">sca_irm.py</a>, where each point becomes one constraint.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/models/antenna.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/models/antenna.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/models/antenna.py</code></h1>
+<p class="sub">The uniform planar array (UPA): how 36 antennas respond to a direction, and the beam gain they form.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. II-A, eq. (6); used by (4), (9), (15), (17), (43), (45h)</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td>NumPy, <code>scipy.sparse</code></td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/o2d.py</code>, <code>optimization/coalition.py</code> (through a <code>UPA</code> object), <code>plotting/figures.py</code>, the CLI, tests</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/models.html">models</a> · <a href="../../api/isac_uav/models/antenna.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>Each UAV carries a 6×6 grid of antennas, half a wavelength apart (λ/2 = 5 mm at 30 GHz). A wave
+arriving from direction (θ, φ) reaches each antenna at a slightly different time, i.e. with a
+different <strong>phase</strong>. The list of those 36 phase factors is the <strong>steering vector</strong> a(θ, φ).</p>
+
+<ul>
+<li><strong>Receiving:</strong> adding up the 36 antenna signals with the right phases makes signals from one
+direction add up (gain), while others partly cancel.</li>
+<li><strong>Transmitting:</strong> a <strong>beamforming vector</strong> w (36 complex weights) does the same in reverse. The
+power that reaches direction (θ, φ) is the <strong>beam gain</strong> |a<sup>H</sup>(θ, φ) w|².</li>
+<li>Pointing w = a(θ₀, φ₀)/√36 at a user gives the maximum gain, 36 (= M<sub>t</sub>, about 15.6 dB).
+Pointing slightly off loses a little; pointing far off loses a lot.</li>
+</ul>
+
+<h2 id="upa-mx-my-spacing-over-lambda-0-5"><code>UPA(Mx, My, spacing_over_lambda=0.5)</code></h2>
+
+<p><strong>What it does.</strong> Stores the array size and the index (m<sub>x</sub>, m<sub>y</sub>) of each of the
+M = M<sub>x</sub>M<sub>y</sub> antennas, then pre-computes the "lag operator" (see below).</p>
+
+<p><strong>How.</strong> Antenna number <code>n = mx*My + my</code>. This ordering is exactly what <code>np.kron(a_x, a_y)</code> produces, so
+the code's steering vector equals the paper's Kronecker form (6).</p>
+
+<pre><code>self.kd = 2*pi*spacing_over_lambda      # = pi for half-wavelength spacing
+self.mx = repeat(arange(Mx), My)        # 0,0,0,0,0,0,1,1,...
+self.my = tile(arange(My), Mx)          # 0,1,2,3,4,5,0,1,...
+</code></pre>
+
+<h2 id="upa-steering-theta-phi-eq-6"><code>UPA.steering(theta, phi)</code>: eq. (6)</h2>
+
+<p><strong>What it does.</strong> Returns a(θ, φ).</p>
+
+<p><strong>In.</strong> Angles in radians; scalars or arrays of any shape.
+<strong>Out.</strong> Complex array of shape <code>(..., M)</code>: one row per direction.</p>
+
+<p><strong>How.</strong></p>
+
+<pre><code>u = sin(theta) cos(phi)             # spatial frequency along x (divided by pi)
+v = sin(theta) sin(phi)             # spatial frequency along y
+a = exp(-1j * kd * (mx*u + my*v))   # one phase per antenna
+</code></pre>
+
+<p><strong>Watch out.</strong> Every entry has magnitude 1, so ‖a‖² = M. The sign convention (−j) does not matter as
+long as it is the same everywhere, and here it is.</p>
+
+<h2 id="upa-gain-w-theta-phi"><code>UPA.gain(w, theta, phi)</code></h2>
+
+<p><strong>What it does.</strong> |a<sup>H</sup>(θ, φ) w|²: how much power the beam w sends toward (θ, φ).
+<code>w</code> may also be a matrix whose columns are several beams.</p>
+
+<p><strong>Watch out.</strong> The gain scales with ‖w‖². Divide by ‖w‖² · M for a normalised gain between 0 and 1,
+as <code>plotting.figures.beampattern</code> does.</p>
+
+<h2 id="lag-sums-build-lags-lag-op-lag-phasors">Lag sums: <code>_build_lags</code>, <code>lag_op</code>, <code>lag_phasors</code></h2>
+
+<p>This is a speed-up, not part of the paper. You can skip it on a first read.</p>
+
+<p><strong>The problem.</strong> The beam-coverage constraint (45h) asks for a<sup>H</sup>(o) W a(o) at hundreds of
+directions o, where W is a 36×36 matrix. Written naively, each one touches all 1296 entries of W.</p>
+
+<p><strong>The trick.</strong> a<sup>H</sup>Wa = Σ<sub>i,j</sub> a<sub>i</sub><sup>*</sup> W<sub>ij</sub> a<sub>j</sub>, and
+a<sub>i</sub><sup>*</sup>a<sub>j</sub> depends only on the <em>difference</em> of the antenna indices (the "lag"):
+(Δm<sub>x</sub>, Δm<sub>y</sub>) with each component in −5…5, so 11 × 11 = 121 lags. So:</p>
+
+<ol>
+<li><code>lag_op</code> (sparse, 121 × 1296) adds up W along each lag: <code>lagsum = lag_op @ vec(W)</code>;</li>
+<li><code>lag_phasors(theta, phi)</code> gives, for each direction, the 121 phase factors e<sup>−jkd(Δm<sub>x</sub>u + Δm<sub>y</sub>v)</sup>;</li>
+<li>a<sup>H</sup>Wa = <code>lag_phasors(...) @ lagsum</code>, a 121-term dot product per direction.</li>
+</ol>
+
+<p>The result is exact, not an approximation (see the test below). It makes the convex solver about 10×
+lighter.</p>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>from isac_uav.models.antenna import UPA
+import numpy as np
+upa = UPA(6, 6)
+a = upa.steering(np.deg2rad(138), np.deg2rad(60))
+w = a / np.sqrt(36)                                   # unit-power beam toward the user
+upa.gain(w, np.deg2rad(138), np.deg2rad(60))          # 36.0  (full array gain)
+upa.gain(w, np.deg2rad(148), np.deg2rad(60))          # about 20: 10 degrees off
+</code></pre>
+
+<p>From the shell, this prints the gain against pointing error:</p>
+
+<pre><code>python -m isac_uav steering
+</code></pre>
+
+<h2 id="tests-and-related-pages">Tests and related pages</h2>
+
+<ul>
+<li><code>test_steering_is_kronecker_product_eq6</code>: (6) as a Kronecker product equals <code>steering</code>.</li>
+<li><code>test_lag_identity_for_coverage_constraint</code>: the lag trick equals a<sup>H</sup>Wa exactly.</li>
+<li>Next: <a href="channel.html">channel.py</a> multiplies the steering vector by path loss and phase.</li>
+</ul>
+</main>
+</body>
+</html>

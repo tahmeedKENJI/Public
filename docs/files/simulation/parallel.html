@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/simulation/parallel.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/simulation/parallel.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/simulation/parallel.py</code></h1>
+<p class="sub">Running independent work on several CPU cores at once.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. IV-A: "each UAV can act as a computing terminal", so the UAVs solve their beam problems in parallel</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td>the standard library (<code>concurrent.futures</code>, <code>os</code>)</td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/experiments.py</code>, the CLI, the notebook</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/simulation.html">simulation</a> · <a href="../../api/isac_uav/simulation/parallel.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>The UAVs use separate frequency bands, so each UAV's beam problem is independent of the others. Here,
+CPU cores play the role of the UAVs. Separate <strong>processes</strong> are used rather than threads, because the
+solver holds Python's interpreter lock, and threads would take turns instead of truly running together.</p>
+
+<p>There are two levels:</p>
+
+<ul>
+<li><strong>inside one simulation:</strong> pass <code>executor=make_pool(n)</code> to <code>Simulator</code>, and the UAVs of a slot are
+solved in parallel;</li>
+<li><strong>across simulations:</strong> <code>run_many(fn, jobs)</code> runs whole independent runs side by side (the
+Monte-Carlo drops of Figs. 4, 5 and 8).</li>
+</ul>
+
+<h2 id="n-cpus-make-pool-n-none"><code>n_cpus()</code>, <code>make_pool(n=None)</code></h2>
+
+<p><code>make_pool</code> returns a <code>ProcessPoolExecutor</code> with n workers (default: all cores). Each worker is limited
+to one BLAS thread (<code>_init_worker</code>), otherwise the processes compete for the same cores and everything
+slows down.</p>
+
+<p>Use it as a context manager, so the workers are shut down afterwards:</p>
+
+<pre><code>with make_pool(4) as ex:
+    sim = Simulator(cfg, scheme, users, executor=ex)
+    sim.run(10)
+</code></pre>
+
+<h2 id="run-many-fn-jobs-n-workers-none-progress-true"><code>run_many(fn, jobs, n_workers=None, progress=True)</code></h2>
+
+<p><strong>What it does.</strong> Runs <code>fn(job)</code> for every job and returns the results <strong>in job order</strong>, even though they
+finish in any order. It prints "k/N runs finished" as they come in.</p>
+
+<p><strong>Watch out.</strong> <code>fn</code> and each <code>job</code> are sent to another process, so they must be picklable: plain
+functions defined at module level, dicts, arrays and dataclasses work; lambdas do not. That is why
+<code>experiments.single_run</code> takes a single dict.</p>
+</main>
+</body>
+</html>

@@ -36,6 +36,32 @@ window.DOCS_NAV = {
        "id": "where-things-are"
       }
      ]
+    },
+    {
+     "label": "How to use these docs",
+     "file": "guide/using-the-docs.html",
+     "children": [
+      {
+       "label": "The map in one picture",
+       "file": "guide/using-the-docs.html",
+       "id": "the-map-in-one-picture"
+      },
+      {
+       "label": "Routes by goal",
+       "file": "guide/using-the-docs.html",
+       "id": "routes-by-goal"
+      },
+      {
+       "label": "Getting around",
+       "file": "guide/using-the-docs.html",
+       "id": "getting-around"
+      },
+      {
+       "label": "What you can safely skip",
+       "file": "guide/using-the-docs.html",
+       "id": "what-you-can-safely-skip"
+      }
+     ]
     }
    ]
   },
@@ -407,6 +433,911 @@ window.DOCS_NAV = {
        "label": "Redrawing",
        "file": "modules/plotting.html",
        "id": "redrawing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "label": "Files",
+   "children": [
+    {
+     "label": "How these pages work",
+     "file": "files/index.html",
+     "children": [
+      {
+       "label": "How each page is organised",
+       "file": "files/index.html",
+       "id": "how-each-page-is-organised"
+      },
+      {
+       "label": "Suggested order",
+       "file": "files/index.html",
+       "id": "suggested-order"
+      },
+      {
+       "label": "The libraries the code leans on",
+       "file": "files/index.html",
+       "id": "the-libraries-the-code-leans-on"
+      }
+     ]
+    },
+    {
+     "label": "config.py",
+     "file": "files/config.html",
+     "children": [
+      {
+       "label": "At a glance",
+       "file": "files/config.html",
+       "id": "at-a-glance"
+      },
+      {
+       "label": "The idea in plain words",
+       "file": "files/config.html",
+       "id": "the-idea-in-plain-words"
+      },
+      {
+       "label": "Unit helpers: db2lin, dbm2watt, C_LIGHT",
+       "file": "files/config.html",
+       "id": "unit-helpers-db2lin-dbm2watt-c-light"
+      },
+      {
+       "label": "SimConfig: the parameter set",
+       "file": "files/config.html",
+       "id": "simconfig-the-parameter-set"
+      },
+      {
+       "label": "Derived properties: M, wavelength, P_tmax, alpha, beta, noise",
+       "file": "files/config.html",
+       "id": "derived-properties-m-wavelength-p-tmax-alpha-beta-noise"
+      },
+      {
+       "label": "evolution_std_static(), evolution_std_mobile()",
+       "file": "files/config.html",
+       "id": "evolution-std-static-evolution-std-mobile"
+      },
+      {
+       "label": "with_(**changes) and key()",
+       "file": "files/config.html",
+       "id": "with-changes-and-key"
+      },
+      {
+       "label": "Try it",
+       "file": "files/config.html",
+       "id": "try-it"
+      },
+      {
+       "label": "Tests and related pages",
+       "file": "files/config.html",
+       "id": "tests-and-related-pages"
+      }
+     ]
+    },
+    {
+     "label": "models/",
+     "children": [
+      {
+       "label": "geometry.py",
+       "file": "files/models/geometry.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/models/geometry.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/models/geometry.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "relative_spherical(…)",
+         "file": "files/models/geometry.html",
+         "id": "relative-spherical-uav-pos-user-pos"
+        },
+        {
+         "label": "spherical_to_cartesian(…)",
+         "file": "files/models/geometry.html",
+         "id": "spherical-to-cartesian-uav-pos-theta-phi-d"
+        },
+        {
+         "label": "horizontal_distance(…)",
+         "file": "files/models/geometry.html",
+         "id": "horizontal-distance-a-b"
+        },
+        {
+         "label": "wrap_angle(x)",
+         "file": "files/models/geometry.html",
+         "id": "wrap-angle-x"
+        },
+        {
+         "label": "Try it",
+         "file": "files/models/geometry.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/models/geometry.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      },
+      {
+       "label": "antenna.py",
+       "file": "files/models/antenna.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/models/antenna.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/models/antenna.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "UPA(…)",
+         "file": "files/models/antenna.html",
+         "id": "upa-mx-my-spacing-over-lambda-0-5"
+        },
+        {
+         "label": "UPA.steering(…): eq. (6)",
+         "file": "files/models/antenna.html",
+         "id": "upa-steering-theta-phi-eq-6"
+        },
+        {
+         "label": "UPA.gain(…)",
+         "file": "files/models/antenna.html",
+         "id": "upa-gain-w-theta-phi"
+        },
+        {
+         "label": "Lag sums: _build_lags, lag_op, lag_phasors",
+         "file": "files/models/antenna.html",
+         "id": "lag-sums-build-lags-lag-op-lag-phasors"
+        },
+        {
+         "label": "Try it",
+         "file": "files/models/antenna.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/models/antenna.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      },
+      {
+       "label": "channel.py",
+       "file": "files/models/channel.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/models/channel.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/models/channel.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "path_loss_db(…): eq. (5)",
+         "file": "files/models/channel.html",
+         "id": "path-loss-db-fc-ghz-d-m-eta-1-0-eq-5"
+        },
+        {
+         "label": "los_channel(…): eqs. (4) and (43)",
+         "file": "files/models/channel.html",
+         "id": "los-channel-upa-alpha-wavelength-theta-phi-d-eqs-4-and-43"
+        },
+        {
+         "label": "omni_sinr(…): eq. (8)",
+         "file": "files/models/channel.html",
+         "id": "omni-sinr-alpha-p-u-d-k-u-noise-eq-8"
+        },
+        {
+         "label": "directional_sinr(…): eq. (9)",
+         "file": "files/models/channel.html",
+         "id": "directional-sinr-h-w-vecs-noise-eq-9"
+        },
+        {
+         "label": "rate(sinr): eqs. (10) and (44)",
+         "file": "files/models/channel.html",
+         "id": "rate-sinr-eqs-10-and-44"
+        },
+        {
+         "label": "Try it",
+         "file": "files/models/channel.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/models/channel.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      },
+      {
+       "label": "sensing.py",
+       "file": "files/models/sensing.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/models/sensing.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/models/sensing.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "reflection_coeff(…)",
+         "file": "files/models/sensing.html",
+         "id": "reflection-coeff-beta-d"
+        },
+        {
+         "label": "snr0_omni(…) and snr0_directional(…): eq. (15)",
+         "file": "files/models/sensing.html",
+         "id": "snr0-omni-p-g-noise-and-snr0-directional-upa-g-theta-phi-w-vecs-noise-eq-15"
+        },
+        {
+         "label": "snr1(…): eq. (17)",
+         "file": "files/models/sensing.html",
+         "id": "snr1-upa-rx-snr0-theta-est-phi-est-theta-phi-eq-17"
+        },
+        {
+         "label": "crlb_angles(…): eqs. (19)–(22)",
+         "file": "files/models/sensing.html",
+         "id": "crlb-angles-theta-phi-n-sam-mr-snr0-eqs-19-22"
+        },
+        {
+         "label": "crlb_delay(…), crlb_doppler(…): eqs. (23)–(24)",
+         "file": "files/models/sensing.html",
+         "id": "crlb-delay-bandwidth-chi-crlb-doppler-slot-t-fs-chi-eqs-23-24"
+        },
+        {
+         "label": "measurement_covariance(…): Qm of eq. (28)",
+         "file": "files/models/sensing.html",
+         "id": "measurement-covariance-cfg-theta-phi-snr0-val-snr1-val-qm-of-eq-28"
+        },
+        {
+         "label": "true_measurement(…), draw_measurement(…): eqs. (13)–(14)",
+         "file": "files/models/sensing.html",
+         "id": "true-measurement-theta-phi-d-v-phiv-draw-measurement-rng-m-true-r-eqs-13-14"
+        },
+        {
+         "label": "Try it",
+         "file": "files/models/sensing.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/models/sensing.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "tracking/",
+     "children": [
+      {
+       "label": "evolution.py",
+       "file": "files/tracking/evolution.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/tracking/evolution.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/tracking/evolution.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "numerical_jacobian(…)",
+         "file": "files/tracking/evolution.html",
+         "id": "numerical-jacobian-f-x-eps-none"
+        },
+        {
+         "label": "StaticUAVModel",
+         "file": "files/tracking/evolution.html",
+         "id": "staticuavmodel"
+        },
+        {
+         "label": "MobileUAVModel",
+         "file": "files/tracking/evolution.html",
+         "id": "mobileuavmodel"
+        },
+        {
+         "label": "measurement_residual(…)",
+         "file": "files/tracking/evolution.html",
+         "id": "measurement-residual-m-m-pred"
+        },
+        {
+         "label": "Try it",
+         "file": "files/tracking/evolution.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/tracking/evolution.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      },
+      {
+       "label": "ekf.py",
+       "file": "files/tracking/ekf.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/tracking/ekf.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/tracking/ekf.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "Life of a tracker",
+         "file": "files/tracking/ekf.html",
+         "id": "life-of-a-tracker"
+        },
+        {
+         "label": "UserTracker(…)",
+         "file": "files/tracking/ekf.html",
+         "id": "usertracker-cfg-anchor-net"
+        },
+        {
+         "label": "predict_to(…): eqs. (29)–(31)",
+         "file": "files/tracking/ekf.html",
+         "id": "predict-to-slot-net-eqs-29-31"
+        },
+        {
+         "label": "prediction(…)",
+         "file": "files/tracking/ekf.html",
+         "id": "prediction-slot-net"
+        },
+        {
+         "label": "update(…): eqs. (25)–(26), (32)–(34)",
+         "file": "files/tracking/ekf.html",
+         "id": "update-slot-m-r-net-eqs-25-26-32-34"
+        },
+        {
+         "label": "handover(…)",
+         "file": "files/tracking/ekf.html",
+         "id": "handover-new-anchor-net"
+        },
+        {
+         "label": "Try it",
+         "file": "files/tracking/ekf.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/tracking/ekf.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      },
+      {
+       "label": "beam_coverage.py",
+       "file": "files/tracking/beam_coverage.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/tracking/beam_coverage.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/tracking/beam_coverage.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "chi2_quantile(confidence)",
+         "file": "files/tracking/beam_coverage.html",
+         "id": "chi2-quantile-confidence"
+        },
+        {
+         "label": "ellipse_params(…)",
+         "file": "files/tracking/beam_coverage.html",
+         "id": "ellipse-params-sigma-confidence-0-99"
+        },
+        {
+         "label": "ellipse_curve(…)",
+         "file": "files/tracking/beam_coverage.html",
+         "id": "ellipse-curve-sigma-confidence-0-99-n-200"
+        },
+        {
+         "label": "coverage_points(…)",
+         "file": "files/tracking/beam_coverage.html",
+         "id": "coverage-points-theta-c-phi-c-sigma-confidence-0-99-res-deg-0-5-max-points-700"
+        },
+        {
+         "label": "Try it",
+         "file": "files/tracking/beam_coverage.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/tracking/beam_coverage.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "optimization/",
+     "children": [
+      {
+       "label": "sca_irm.py",
+       "file": "files/optimization/sca_irm.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/optimization/sca_irm.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/optimization/sca_irm.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "Notation in the code",
+         "file": "files/optimization/sca_irm.html",
+         "id": "notation-in-the-code"
+        },
+        {
+         "label": "Helpers: _tr, _solve, _ok, _psd",
+         "file": "files/optimization/sca_irm.html",
+         "id": "helpers-tr-solve-ok-psd"
+        },
+        {
+         "label": "_linearisation(…): eq. (49)",
+         "file": "files/optimization/sca_irm.html",
+         "id": "linearisation-h-w-list-eq-49"
+        },
+        {
+         "label": "_coverage_constraints(…): constraint (45h)",
+         "file": "files/optimization/sca_irm.html",
+         "id": "coverage-constraints-lag-map-cov-w-b-trw-constraint-45h"
+        },
+        {
+         "label": "sca_irm(job): the main function, step by step",
+         "file": "files/optimization/sca_irm.html",
+         "id": "sca-irm-job-the-main-function-step-by-step"
+        },
+        {
+         "label": "The info dictionary",
+         "file": "files/optimization/sca_irm.html",
+         "id": "the-info-dictionary"
+        },
+        {
+         "label": "Try it",
+         "file": "files/optimization/sca_irm.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/optimization/sca_irm.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      },
+      {
+       "label": "coalition.py",
+       "file": "files/optimization/coalition.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/optimization/coalition.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/optimization/coalition.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "Storage: assign and to_matrix(…)",
+         "file": "files/optimization/coalition.html",
+         "id": "storage-assign-and-to-matrix-assign-u"
+        },
+        {
+         "label": "water_filling(…)",
+         "file": "files/optimization/coalition.html",
+         "id": "water-filling-gains-p-total"
+        },
+        {
+         "label": "coalition_rate(…): Ru(Au) of eq. (56)",
+         "file": "files/optimization/coalition.html",
+         "id": "coalition-rate-uav-pos-user-pos-upa-cfg-ru-au-of-eq-56"
+        },
+        {
+         "label": "initial_preference(…)",
+         "file": "files/optimization/coalition.html",
+         "id": "initial-preference-user-pos-uav-pos-active-k-max-radius"
+        },
+        {
+         "label": "coalition_game(…)",
+         "file": "files/optimization/coalition.html",
+         "id": "coalition-game-assign-user-pos-uav-pos-active-k-max-radius-upa-cfg-rng-none-max-rounds-50"
+        },
+        {
+         "label": "Try it",
+         "file": "files/optimization/coalition.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/optimization/coalition.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      },
+      {
+       "label": "direction.py",
+       "file": "files/optimization/direction.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/optimization/direction.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/optimization/direction.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "fermat_point(points)",
+         "file": "files/optimization/direction.html",
+         "id": "fermat-point-points"
+        },
+        {
+         "label": "plan_targets(…)",
+         "file": "files/optimization/direction.html",
+         "id": "plan-targets-mobile-ids-uav-pos-assign-user-pos-est-detected"
+        },
+        {
+         "label": "step_toward(…)",
+         "file": "files/optimization/direction.html",
+         "id": "step-toward-pos-target-speed-t"
+        },
+        {
+         "label": "Try it",
+         "file": "files/optimization/direction.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Tests and related pages",
+         "file": "files/optimization/direction.html",
+         "id": "tests-and-related-pages"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "simulation/",
+     "children": [
+      {
+       "label": "network.py",
+       "file": "files/simulation/network.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/simulation/network.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/simulation/network.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "Network(…)",
+         "file": "files/simulation/network.html",
+         "id": "network-cfg-mobile-join-slot-2"
+        },
+        {
+         "label": "Methods used by trackers",
+         "file": "files/simulation/network.html",
+         "id": "methods-used-by-trackers"
+        },
+        {
+         "label": "Bookkeeping used by the simulator",
+         "file": "files/simulation/network.html",
+         "id": "bookkeeping-used-by-the-simulator"
+        },
+        {
+         "label": "Try it",
+         "file": "files/simulation/network.html",
+         "id": "try-it"
+        }
+       ]
+      },
+      {
+       "label": "o2d.py",
+       "file": "files/simulation/o2d.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/simulation/o2d.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/simulation/o2d.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "Scheme",
+         "file": "files/simulation/o2d.html",
+         "id": "scheme"
+        },
+        {
+         "label": "make_users(…)",
+         "file": "files/simulation/o2d.html",
+         "id": "make-users-cfg-rng-n-users-none-static-false"
+        },
+        {
+         "label": "solver_settings(cfg)",
+         "file": "files/simulation/o2d.html",
+         "id": "solver-settings-cfg"
+        },
+        {
+         "label": "Simulator(…)",
+         "file": "files/simulation/o2d.html",
+         "id": "simulator-cfg-scheme-users-seed-0-executor-none-record-beams-false-prior-users-none"
+        },
+        {
+         "label": "step(): one slot, in six blocks",
+         "file": "files/simulation/o2d.html",
+         "id": "step-one-slot-in-six-blocks"
+        },
+        {
+         "label": "run(…)",
+         "file": "files/simulation/o2d.html",
+         "id": "run-n-slots-progress-none"
+        },
+        {
+         "label": "Watch out",
+         "file": "files/simulation/o2d.html",
+         "id": "watch-out"
+        },
+        {
+         "label": "Try it",
+         "file": "files/simulation/o2d.html",
+         "id": "try-it"
+        },
+        {
+         "label": "Related pages",
+         "file": "files/simulation/o2d.html",
+         "id": "related-pages"
+        }
+       ]
+      },
+      {
+       "label": "parallel.py",
+       "file": "files/simulation/parallel.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/simulation/parallel.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/simulation/parallel.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "n_cpus(), make_pool(n=None)",
+         "file": "files/simulation/parallel.html",
+         "id": "n-cpus-make-pool-n-none"
+        },
+        {
+         "label": "run_many(…)",
+         "file": "files/simulation/parallel.html",
+         "id": "run-many-fn-jobs-n-workers-none-progress-true"
+        }
+       ]
+      },
+      {
+       "label": "experiments.py",
+       "file": "files/simulation/experiments.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/simulation/experiments.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/simulation/experiments.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "The schemes of Section V",
+         "file": "files/simulation/experiments.html",
+         "id": "the-schemes-of-section-v"
+        },
+        {
+         "label": "Cache: cached(…), is_cached(name)",
+         "file": "files/simulation/experiments.html",
+         "id": "cache-cached-name-fn-force-false-is-cached-name"
+        },
+        {
+         "label": "single_run(job)",
+         "file": "files/simulation/experiments.html",
+         "id": "single-run-job"
+        },
+        {
+         "label": "One function per figure",
+         "file": "files/simulation/experiments.html",
+         "id": "one-function-per-figure"
+        },
+        {
+         "label": "Compute budget: FIG4_N_MC, FIG5_N_MC, FIG6_SLOTS",
+         "file": "files/simulation/experiments.html",
+         "id": "compute-budget-fig4-n-mc-fig5-n-mc-fig6-slots"
+        },
+        {
+         "label": "Entry points: run_experiment(…), plot_experiment(…), cache_name(name)",
+         "file": "files/simulation/experiments.html",
+         "id": "entry-points-run-experiment-name-cfg-workers-force-plot-experiment-name-cfg-cache-name-name"
+        },
+        {
+         "label": "Try it",
+         "file": "files/simulation/experiments.html",
+         "id": "try-it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "plotting/",
+     "children": [
+      {
+       "label": "figures.py",
+       "file": "files/plotting/figures.html",
+       "children": [
+        {
+         "label": "At a glance",
+         "file": "files/plotting/figures.html",
+         "id": "at-a-glance"
+        },
+        {
+         "label": "The idea in plain words",
+         "file": "files/plotting/figures.html",
+         "id": "the-idea-in-plain-words"
+        },
+        {
+         "label": "Shared style",
+         "file": "files/plotting/figures.html",
+         "id": "shared-style"
+        },
+        {
+         "label": "One function per figure",
+         "file": "files/plotting/figures.html",
+         "id": "one-function-per-figure"
+        },
+        {
+         "label": "beampattern(…)",
+         "file": "files/plotting/figures.html",
+         "id": "beampattern-w-mx-my-el-deg-az-deg"
+        },
+        {
+         "label": "Watch out: \"slot n\" in Figs. 7 and 9",
+         "file": "files/plotting/figures.html",
+         "id": "watch-out-slot-n-in-figs-7-and-9"
+        },
+        {
+         "label": "Try it",
+         "file": "files/plotting/figures.html",
+         "id": "try-it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "cli.py",
+     "file": "files/cli.html",
+     "children": [
+      {
+       "label": "At a glance",
+       "file": "files/cli.html",
+       "id": "at-a-glance"
+      },
+      {
+       "label": "How python -m isac_uav works",
+       "file": "files/cli.html",
+       "id": "how-python-m-isac-uav-works"
+      },
+      {
+       "label": "Shared helpers",
+       "file": "files/cli.html",
+       "id": "shared-helpers"
+      },
+      {
+       "label": "The commands and the functions behind them",
+       "file": "files/cli.html",
+       "id": "the-commands-and-the-functions-behind-them"
+      },
+      {
+       "label": "Try it",
+       "file": "files/cli.html",
+       "id": "try-it"
+      }
+     ]
+    },
+    {
+     "label": "scripts/ and notebook",
+     "file": "files/scripts.html",
+     "children": [
+      {
+       "label": "At a glance",
+       "file": "files/scripts.html",
+       "id": "at-a-glance"
+      },
+      {
+       "label": "setup_env.sh",
+       "file": "files/scripts.html",
+       "id": "setup-env-sh"
+      },
+      {
+       "label": "precompute.py",
+       "file": "files/scripts.html",
+       "id": "precompute-py"
+      },
+      {
+       "label": "build_notebook.py and replication.ipynb",
+       "file": "files/scripts.html",
+       "id": "build-notebook-py-and-replication-ipynb"
+      },
+      {
+       "label": "build_docs.py",
+       "file": "files/scripts.html",
+       "id": "build-docs-py"
+      }
+     ]
+    },
+    {
+     "label": "tests",
+     "file": "files/tests.html",
+     "children": [
+      {
+       "label": "At a glance",
+       "file": "files/tests.html",
+       "id": "at-a-glance"
+      },
+      {
+       "label": "The idea in plain words",
+       "file": "files/tests.html",
+       "id": "the-idea-in-plain-words"
+      },
+      {
+       "label": "The tests",
+       "file": "files/tests.html",
+       "id": "the-tests"
+      },
+      {
+       "label": "Reading a failure",
+       "file": "files/tests.html",
+       "id": "reading-a-failure"
       }
      ]
     }

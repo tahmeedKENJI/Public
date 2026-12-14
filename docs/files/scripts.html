@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scripts/ and replication.ipynb</title>
+<link rel="stylesheet" href="../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../theme.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/scripts.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>scripts/</code> and <code>replication.ipynb</code></h1>
+<p class="sub">The helper scripts: set up the environment, fill the cache, build the notebook, build the docs.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Script</th>
+  <th>Run it when</th>
+  <th>Takes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>setup_env.sh</code></td>
+  <td>once, on a new machine</td>
+  <td>~30 s</td>
+</tr>
+<tr>
+  <td><code>precompute.py</code></td>
+  <td>you want every figure recomputed unattended</td>
+  <td>hours</td>
+</tr>
+<tr>
+  <td><code>build_notebook.py</code></td>
+  <td>you changed the notebook's cells</td>
+  <td>seconds</td>
+</tr>
+<tr>
+  <td><code>build_docs.py</code></td>
+  <td>you added or renamed a docs page, or edited a Markdown source</td>
+  <td>seconds</td>
+</tr>
+</tbody>
+</table>
+
+<p>All of them are run from the repository root (the folder with <code>README.md</code>).</p>
+
+<h2 id="setup-env-sh"><code>setup_env.sh</code></h2>
+
+<pre><code>bash scripts/setup_env.sh                    # or: PYTHON=python3.13 bash scripts/setup_env.sh
+</code></pre>
+
+<ol>
+<li>creates <code>.venv/</code> (a private Python environment, so nothing is installed system-wide);</li>
+<li>installs the pinned versions in <code>requirements.txt</code>;</li>
+<li>registers a Jupyter kernel named "Python (isac-uav)", so the notebook can use this environment;</li>
+<li>prints the tool versions (<code>python -m isac_uav env</code>) and runs the tests.</li>
+</ol>
+
+<p>Afterwards, in every new shell: <code>source .venv/bin/activate</code>.</p>
+
+<h2 id="precompute-py"><code>precompute.py</code></h2>
+
+<p>Runs <code>experiments.run_experiment</code> for every figure, in the order of <code>experiments.EXPERIMENTS</code>, or only
+for the names you pass. It prints how long each one took.</p>
+
+<pre><code>python scripts/precompute.py                       # everything (about 6 hours on 4 cores)
+python scripts/precompute.py fig7 fig8             # only these
+PRECOMPUTE_WORKERS=2 python scripts/precompute.py  # use 2 processes
+nohup python scripts/precompute.py &gt; results/logs/run.log 2&gt;&amp;1 &amp;    # in the background, logged
+</code></pre>
+
+<p><strong>Watch out.</strong> It skips experiments that are already cached. Delete the <code>.pkl</code> file, or use
+<code>python -m isac_uav experiment &lt;name&gt; --force</code>, to recompute one.</p>
+
+<h2 id="build-notebook-py-and-replication-ipynb"><code>build_notebook.py</code> and <code>replication.ipynb</code></h2>
+
+<p>A notebook is a large JSON file whose diffs are unreadable. So its cells live in this script as plain
+strings (<code>md(...)</code> for text, <code>code(...)</code> for code), and the script writes <code>replication.ipynb</code>.</p>
+
+<pre><code>python scripts/build_notebook.py      # regenerate (outputs are empty)
+python -m isac_uav notebook           # execute it top to bottom, saving the outputs
+</code></pre>
+
+<p><strong>Watch out.</strong> If you edit <code>replication.ipynb</code> directly in Jupyter and then run <code>build_notebook.py</code>,
+your edits are overwritten. Choose one way of editing and stick with it.</p>
+
+<p>The notebook's sections:</p>
+
+<ol>
+<li>simulation parameters;</li>
+<li>the system model in a few lines (steering vector, channel, sensing);</li>
+<li>tracking and beam coverage (Figs. 7 and 9);</li>
+<li>one slot of the full network, step by step;</li>
+<li>the Section V figures, with the compute budget;</li>
+<li>what to take away.</li>
+</ol>
+
+<h2 id="build-docs-py"><code>build_docs.py</code></h2>
+
+<p>Builds the navigation of these docs:</p>
+
+<ul>
+<li>converts <code>docs/_src/**.md</code> (like the page you are reading) to HTML;</li>
+<li>gives every section heading an anchor;</li>
+<li>injects the shared theme and sidebar files into every page, the pdoc API pages included;</li>
+<li>writes <code>docs/nav-data.js</code>, the tree the panel draws, from <code>docs/_nav.json</code>.</li>
+</ul>
+
+<pre><code>python scripts/build_docs.py          # also run by: python -m isac_uav docs
+</code></pre>
+
+<p>To add a page: write <code>docs/_src/&lt;path&gt;.md</code> (or an HTML page), list <code>&lt;path&gt;.html</code> in <code>docs/_nav.json</code>,
+then run the script. It is safe to run any number of times.</p>
+</main>
+</body>
+</html>

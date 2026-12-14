@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/models/channel.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/models/channel.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/models/channel.py</code></h1>
+<p class="sub">Communication: the channel to a user, the SINR it gets, and the rate that SINR allows.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. II-A-1 and Sec. III: eqs. (4), (5), (8), (9), (10), (43), (44)</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td>NumPy; takes a <code>UPA</code> object</td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/o2d.py</code>, <code>optimization/coalition.py</code>, the CLI, tests</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/models.html">models</a> · <a href="../../api/isac_uav/models/channel.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<ul>
+<li><strong>Channel h</strong> (36 complex numbers): what happens to the signal between each UAV antenna and the
+user. At 30 GHz with a clear line of sight it is just the steering vector, scaled down by the
+distance (path loss) and rotated by the travel phase.</li>
+<li><strong>SINR</strong> (signal-to-interference-plus-noise ratio): useful power divided by everything else.
+A UAV serving several users sends several beams at once, and each user also hears the beams meant
+for the others. That is the <strong>interference</strong>. Different UAVs use different frequency bands (FDMA),
+so there is no interference <em>between</em> UAVs.</li>
+<li><strong>Rate</strong>: Shannon's formula log<sub>2</sub>(1 + SINR), in bits per second per hertz (bps/Hz).
+Doubling the SINR adds about 1 bps/Hz when the SINR is high.</li>
+</ul>
+
+<h2 id="path-loss-db-fc-ghz-d-m-eta-1-0-eq-5"><code>path_loss_db(fc_ghz, d_m, eta=1.0)</code>: eq. (5)</h2>
+
+<p><strong>What it does.</strong> The free-space loss in dB: 32.4 + 20 log<sub>10</sub> f<sub>c</sub>[MHz] + 20η log<sub>10</sub> d[km].</p>
+
+<p><strong>Watch out.</strong> At d = 1 m and 30 GHz this gives 61.94 dB. That is exactly Table III's α = −61.9 dB, a
+useful check that the units (MHz, km) were read correctly. The simulation uses <code>cfg.alpha</code> directly;
+this function exists to verify the table value.</p>
+
+<h2 id="los-channel-upa-alpha-wavelength-theta-phi-d-eqs-4-and-43"><code>los_channel(upa, alpha, wavelength, theta, phi, d)</code>: eqs. (4) and (43)</h2>
+
+<p><strong>What it does.</strong> h = √α / d · e<sup>j2πd/λ</sup> · a(θ, φ).</p>
+
+<p><strong>In.</strong> Angles (rad) and distance (m). <strong>Out.</strong> Complex array (M,), or (K, M) for arrays of users.</p>
+
+<p><strong>Watch out.</strong> The same function gives two different things depending on its inputs:</p>
+
+<ul>
+<li>with the <strong>true</strong> angles and distance it is eq. (4), the real channel, used to <strong>score</strong> the rate;</li>
+<li>with the <strong>predicted</strong> ones (from the tracker) it is eq. (43), the channel the UAV <strong>believes</strong>
+in, used to <strong>design</strong> the beams.</li>
+</ul>
+
+<p>Keeping those two apart is the heart of the paper.</p>
+
+<h2 id="omni-sinr-alpha-p-u-d-k-u-noise-eq-8"><code>omni_sinr(alpha, p_u, d, K_u, noise)</code>: eq. (8)</h2>
+
+<p><strong>What it does.</strong> The SINR in the omnidirectional slot (slot 1 of every frame). There are no beams yet:
+each of the K<sub>u</sub> users of a UAV gets p<sub>u</sub>/K<sub>u</sub> of the power, and the other
+K<sub>u</sub>−1 streams interfere.</p>
+
+<pre><code>sig = alpha * p_u * d**-2 / K_u
+SINR = sig / (alpha * p_u * (K_u - 1) * d**-2 / K_u + noise)
+</code></pre>
+
+<p><strong>Watch out.</strong> The paper writes α<sub>0</sub>²; we read it as α (the channel carries √α).
+With more than one user, the SINR can never exceed 1/(K<sub>u</sub>−1), however strong the signal.
+This is why the omni slot has a low rate (the dips in Figs. 6 and 8).</p>
+
+<h2 id="directional-sinr-h-w-vecs-noise-eq-9"><code>directional_sinr(H, W_vecs, noise)</code>: eq. (9)</h2>
+
+<p><strong>What it does.</strong> The SINR of every user of one UAV when beams are used.</p>
+
+<p><strong>In.</strong> <code>H</code>: channels as rows, shape (K, M). <code>W_vecs</code>: beams as rows, shape (K, M), in the same user
+order. <code>noise</code>: σ² (use 1.0 if <code>H</code> is already divided by σ, as the optimiser does).
+<strong>Out.</strong> SINR per user, shape (K,).</p>
+
+<p><strong>How.</strong></p>
+
+<pre><code>G = |H.conj() @ W_vecs.T|**2      # G[k, i] = power of beam i at user k
+sig    = diag(G)                  # own beam
+interf = G.sum(axis=1) - sig      # everyone else's beams
+SINR   = sig / (interf + noise)
+</code></pre>
+
+<h2 id="rate-sinr-eqs-10-and-44"><code>rate(sinr)</code>: eqs. (10) and (44)</h2>
+
+<p><code>log2(1 + sinr)</code>, element-wise.</p>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>from isac_uav.models.channel import path_loss_db, omni_sinr, rate
+path_loss_db(30.0, 1.0)                 # 61.94 dB
+rate(omni_sinr(1.0, 1.0, 1.0, 4, 1e-9)) # ~0.42 bps/Hz: 4 users, almost no noise, still capped at SINR 1/3
+</code></pre>
+
+<h2 id="tests-and-related-pages">Tests and related pages</h2>
+
+<ul>
+<li><code>test_path_loss_matches_table_iii</code></li>
+<li><code>test_sinr_single_user_is_snr</code>: with one user, SINR = SNR, both for (8) and for (9).</li>
+<li>Next: <a href="sensing.html">sensing.py</a>: the same beams, seen as radar.</li>
+</ul>
+</main>
+</body>
+</html>

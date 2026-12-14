@@ -15,6 +15,7 @@
 <main>
 <h1><code>isac_uav/tracking/</code>: what each UAV knows about each user</h1>
 <p class="sub">Paper Sec. II-B and II-C, eqs. (11), (13)–(14), (25)–(42). Turns noisy measurements into a prediction plus its uncertainty, and the uncertainty into a set of directions the beam must cover.</p>
+<div class="note"><strong>File-by-file walkthrough:</strong> <a href="../files/tracking/evolution.html">evolution.py</a> · <a href="../files/tracking/ekf.html">ekf.py</a> · <a href="../files/tracking/beam_coverage.html">beam_coverage.py</a>. Every function in plain words, with shapes, key lines and a "try it" snippet.</div>
 
 <h2 id="evolution-py-two-state-space-models-with-one-interface"><code>evolution.py</code>: two state-space models with one interface</h2>
 <p>The paper uses a different state for users seen from a static UAV and from a mobile one. Both models expose the same

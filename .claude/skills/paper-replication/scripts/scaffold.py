@@ -110,7 +110,7 @@ def test_config_is_frozen_and_copyable():
     for d in ("cache", "figures", "logs"):
         write(J("results", d, ".gitkeep"), "", created)
     write(J("requirements.txt"), "# Pin these to the versions you tested (pip freeze | grep -i <name>).\n"
-          "numpy\nscipy\nmatplotlib\ncvxpy\nnbformat\nnbconvert\nipykernel\npytest\npdoc\n", created)
+          "numpy\nscipy\nmatplotlib\ncvxpy\nnbformat\nnbconvert\nipykernel\npytest\npdoc\nmarkdown2\n", created)
     write(J(".gitignore"), "__pycache__/\n*.pyc\n.pytest_cache/\n.ipynb_checkpoints/\n.venv/\n", created)
     write(J("README.md"), f"# Replication: {a.title}\n\nOpen `docs/index.html`. Setup: `bash scripts/setup_env.sh`. "
           f"Command line: `python -m {P} --help`. Notebook: `replication.ipynb` (generate with "
@@ -125,10 +125,18 @@ def test_config_is_frozen_and_copyable():
     write(J("docs", "modules", "config.html"), page("config.py: parameters", "Every number and its source.", "../"), created)
     for l in layers:
         write(J("docs", "modules", l + ".html"), page(f"{l}/", "TODO: paper section and what it holds.", "../"), created)
+    write(J("docs", "_src", "guide", "using-the-docs.md"),
+          "# How to use these docs\n\nA map of the documentation and the shortest route for each goal.\n\n"
+          "## The map\n\nTODO\n\n## Routes by goal\n\nTODO\n\n## Getting around\n\nTODO\n", created)
+    write(J("docs", "_src", "files", "index.md"),
+          "# File-by-file walkthrough\n\nOne page per source file; use them when a piece of code is unclear.\n\n"
+          "## How each page is organised\n\nTODO (copy assets/docs/file_page_template.md for each file)\n", created)
     nav = {"title": a.title if len(a.title) < 40 else a.title[:37] + "...", "groups": [
-        {"title": "Overview", "pages": [{"file": "index.html", "label": "Home"}]},
+        {"title": "Overview", "pages": [{"file": "index.html", "label": "Home"},
+                                        {"file": "guide/using-the-docs.html", "label": "How to use these docs"}]},
         {"title": "Guides", "pages": [f"guide/{s}.html" for s, _, _ in GUIDES]},
         {"title": "Packages", "pages": ["modules/config.html"] + [f"modules/{l}.html" for l in layers]},
+        {"title": "Files", "pages": [{"file": "files/index.html", "label": "How these pages work"}]},
         {"title": "API reference", "api_index": f"api/{P}.html", "api_dir": f"api/{P}"}]}
     write(J("docs", "_nav.json"), json.dumps(nav, indent=2) + "\n", created)
     subprocess.run([sys.executable, J("scripts", "build_docs.py"), J("docs")], check=True)

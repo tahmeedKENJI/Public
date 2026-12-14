@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/optimization/coalition.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/optimization/coalition.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/optimization/coalition.py</code></h1>
+<p class="sub">Algorithm 2: which UAV serves which user (the "load").</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. IV-B: initial preference rule, coalition game, eqs. (1), (56)–(57), Algorithm 2</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td><code>models/channel.py</code>, <code>models/geometry.py</code>; takes a <code>UPA</code> and the config</td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/o2d.py</code> (every slot), the CLI <code>load</code> command, tests</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/optimization.html">optimization</a> · <a href="../../api/isac_uav/optimization/coalition.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>Each UAV can serve at most K<sub>max</sub> users within 100 m (horizontally). Who goes where?</p>
+
+<ul>
+<li><strong>Initial preference (fast, simple).</strong> Every user picks the nearest UAV. If a UAV is over its
+limit, its farthest user moves to the next-nearest UAV with room, or is left unconnected.</li>
+<li><strong>Coalition game (better).</strong> Think of each UAV with its users as a team (a "coalition"). Users take
+turns asking: "if I switch to another team, does the <strong>total</strong> rate of the two teams go up?" If yes,
+they switch. Every switch raises the network total, so the process must stop. It ends when no single
+switch helps any more (a stable partition).</li>
+</ul>
+
+<p>To score a team, the game needs its rate R<sub>u</sub>(A<sub>u</sub>). Running the full beam design
+(SCA-IRM) for every hypothetical switch would take hours, so a quick estimate is used: steering beams
+toward the users with water-filling power (the paper's "simplified beam design").</p>
+
+<h2 id="storage-assign-and-to-matrix-assign-u">Storage: <code>assign</code> and <code>to_matrix(assign, U)</code></h2>
+
+<p>The load is stored as an integer array <code>assign</code> of length K: <code>assign[k] = u</code> means UAV u serves user k,
+and −1 means unconnected. <code>to_matrix</code> turns it into the paper's U×K 0/1 matrix P of eq. (1), if you
+want to see it in that form.</p>
+
+<h2 id="water-filling-gains-p-total"><code>water_filling(gains, P_total)</code></h2>
+
+<p><strong>What it does.</strong> Splits power P across users to maximise Σ log(1 + g<sub>k</sub>p<sub>k</sub>): strong
+users get more, and very weak users may get none.</p>
+
+<p><strong>Intuition.</strong> Picture a vessel whose floor has heights 1/g<sub>k</sub>. Pour in P litres of water; each
+user's power is the water depth above its floor. The loop tries "the n strongest users get power" for
+n = K, K−1, … until the water level is above the n-th floor.</p>
+
+<h2 id="coalition-rate-uav-pos-user-pos-upa-cfg-ru-au-of-eq-56"><code>coalition_rate(uav_pos, user_pos, upa, cfg)</code>: R<sub>u</sub>(A<sub>u</sub>) of eq. (56)</h2>
+
+<p><strong>What it does.</strong> The estimated total rate of one UAV serving a set of users, computed on <strong>predicted</strong>
+positions:</p>
+
+<ol>
+<li>channels from eq. (43), noise-normalised;</li>
+<li>unit steering beams toward each user;</li>
+<li>water-filling over the beams' own gains;</li>
+<li>rates from the full SINR (9), interference included.</li>
+</ol>
+
+<p>Returns 0 for an empty set.</p>
+
+<h2 id="initial-preference-user-pos-uav-pos-active-k-max-radius"><code>initial_preference(user_pos, uav_pos, active, K_max, radius)</code></h2>
+
+<p><strong>What it does.</strong> The nearest-UAV rule with the overflow rule quoted in Sec. IV-B.</p>
+
+<pre><code>each user -&gt; nearest active UAV within radius (or -1)
+while some UAV has more than K_max users:
+    its farthest user is excluded from it,
+    and moves to the nearest other UAV that still has room (or -1)
+</code></pre>
+
+<p>Used in every omni slot, and in every slot by the fixed-load and feedback-based schemes.</p>
+
+<h2 id="coalition-game-assign-user-pos-uav-pos-active-k-max-radius-upa-cfg-rng-none-max-rounds-50"><code>coalition_game(assign, user_pos, uav_pos, active, K_max, radius, upa, cfg, rng=None, max_rounds=50)</code></h2>
+
+<p><strong>What it does.</strong> Algorithm 2. Returns the stable <code>assign</code> and the total rate after each round (<code>history</code>).</p>
+
+<p><strong>How.</strong></p>
+
+<pre><code>R_cur[u] = R(u, members of u)                                  # line 1
+repeat (one round = every user once, in random order):        # line 2
+    for user k currently in coalition i:
+        for every other active UAV j with room, within the radius:
+            gain = R(i without k) + R(j with k) - R(i) - R(j)  # eq. (57)
+        move k to the j with the largest positive gain          # lines 3-4
+    stop when a round improves the total by less than eps3     # lines 5-6
+</code></pre>
+
+<p><strong>Watch out.</strong> An unconnected user (i = −1) counts R<sub>i</sub> = 0, so joining any UAV with room is
+attractive when it adds rate. This is how the mobile UAVs pick up users left out in slot 1
+(Fig. 3b). Rates are on <em>predicted</em> positions: users that have never been detected cannot be loaded.</p>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>python -m isac_uav load              # 16 users: preference, then the game round by round
+python -m isac_uav load --kmax 2     # tighter limit: more unconnected users
+</code></pre>
+
+<h2 id="tests-and-related-pages">Tests and related pages</h2>
+
+<ul>
+<li><code>test_water_filling_sums_to_power</code></li>
+<li><code>test_initial_preference_respects_kmax_and_radius</code></li>
+<li><a href="../../guide/results.html#fig-4-sum-rate-vs-number-of-users">Results</a> discusses why K<sub>max</sub> = 8 behaves like 4 here.</li>
+</ul>
+</main>
+</body>
+</html>

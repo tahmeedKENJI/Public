@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tests/test_building_blocks.py</title>
+<link rel="stylesheet" href="../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../theme.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/tests.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>tests/test_building_blocks.py</code></h1>
+<p class="sub">Thirteen tests, each checking one claim about an equation. Run them after any change.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Run</strong></td>
+  <td><code>python -m isac_uav test</code>, or <code>python -m pytest tests -q</code> (about 5 s); <code>-m "not slow"</code> skips the SCA-IRM test (about 1 s)</td>
+</tr>
+<tr>
+  <td><strong>Config</strong></td>
+  <td><code>pytest.ini</code> defines the <code>slow</code> marker</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>A test here is a <strong>claim you can check</strong>: "eq. (6) written as a Kronecker product equals our steering
+vector", "path loss at 1 m equals Table III". If a later change breaks an equation, a test fails and names
+the equation. The tests are also the shortest examples of how each function is called.</p>
+
+<h2 id="the-tests">The tests</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Test</th>
+  <th>Claim</th>
+  <th>Code under test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>test_steering_is_kronecker_product_eq6</code></td>
+  <td>the steering vector equals a<sub>x</sub> ⊗ a<sub>y</sub> (eq. 6)</td>
+  <td><code>UPA.steering</code></td>
+</tr>
+<tr>
+  <td><code>test_lag_identity_for_coverage_constraint</code></td>
+  <td>the lag-sum shortcut equals a<sup>H</sup>Wa exactly, for a random W</td>
+  <td><code>UPA.lag_op</code>, <code>lag_phasors</code></td>
+</tr>
+<tr>
+  <td><code>test_path_loss_matches_table_iii</code></td>
+  <td>eq. (5) at 1 m, 30 GHz gives 61.9 dB</td>
+  <td><code>path_loss_db</code></td>
+</tr>
+<tr>
+  <td><code>test_sinr_single_user_is_snr</code></td>
+  <td>with one user, both (8) and (9) reduce to the SNR</td>
+  <td><code>omni_sinr</code>, <code>directional_sinr</code></td>
+</tr>
+<tr>
+  <td><code>test_static_evolution_model_matches_straight_line_motion</code></td>
+  <td>50 steps of (11) follow a straight line to within 0.06° and 5 cm</td>
+  <td><code>StaticUAVModel.g</code></td>
+</tr>
+<tr>
+  <td><code>test_mobile_model_measurement_matches_static_model</code></td>
+  <td>(13)–(14) and (38) predict the same measurement for the same user</td>
+  <td>both <code>h</code></td>
+</tr>
+<tr>
+  <td><code>test_crlb_calibration_reproduces_fig7_slot1</code></td>
+  <td>the Fig. 7 user is at θ = 138°; the omni echo gives a 99 % ellipse of 0.08–0.14 rad</td>
+  <td><code>sensing</code>, <code>ellipse_params</code></td>
+</tr>
+<tr>
+  <td><code>test_chi2_constant</code></td>
+  <td>χ²<sub>2</sub>(0.99) = 9.21</td>
+  <td><code>chi2_quantile</code></td>
+</tr>
+<tr>
+  <td><code>test_coverage_points_inside_ellipse_and_include_centre</code></td>
+  <td>every coverage point is inside the ellipse, and the centre is included</td>
+  <td><code>coverage_points</code></td>
+</tr>
+<tr>
+  <td><code>test_water_filling_sums_to_power</code></td>
+  <td>the powers add up to the budget; a very weak user gets 0</td>
+  <td><code>water_filling</code></td>
+</tr>
+<tr>
+  <td><code>test_fermat_point_of_right_triangle</code></td>
+  <td>the Fermat point of (0,0), (1,0), (0,1) is (0.211, 0.211)</td>
+  <td><code>fermat_point</code></td>
+</tr>
+<tr>
+  <td><code>test_initial_preference_respects_kmax_and_radius</code></td>
+  <td>no UAV gets more than K<sub>max</sub> users, none serves beyond 100 m</td>
+  <td><code>initial_preference</code></td>
+</tr>
+<tr>
+  <td><code>test_sca_irm_returns_rank_one_feasible_beams</code> (slow)</td>
+  <td>the beams respect the power budget and are rank one</td>
+  <td><code>sca_irm</code></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="reading-a-failure">Reading a failure</h2>
+
+<p>pytest prints the test name, the line that failed and the values involved. Start from the test name,
+which says which equation is broken. Then open that function's page in this walkthrough.</p>
+
+<p><strong>Watch out.</strong> The straight-line test has a loose tolerance on purpose: eq. (11) is a first-order
+approximation, and the comment in the test explains the size of the drift.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/simulation/network.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/simulation/network.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/simulation/network.py</code></h1>
+<p class="sub"><code>Network</code>: where the six UAVs are, where they were, and how they moved.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. II-A (network layout), Sec. V (positions), "mobile UAVs join in the second slot"</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td><code>tracking/evolution.py</code> (one model object per UAV type)</td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/o2d.py</code> (the simulator owns one); trackers query it</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/simulation.html">simulation</a> · <a href="../../api/isac_uav/simulation/network.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>The trackers express users relative to a UAV, so they must know where that UAV was in any past slot and
+how fast it was moving. This small class is the shared memory for that. UAVs 1–4 are static at
+(±50, ±50); UAVs 5–6 are mobile and start at (±150, 0). All fly at 100 m.</p>
+
+<h2 id="network-cfg-mobile-join-slot-2"><code>Network(cfg, mobile_join_slot=2)</code></h2>
+
+<table>
+<thead>
+<tr>
+  <th>Attribute</th>
+  <th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>U</code></td>
+  <td>number of UAVs (6)</td>
+</tr>
+<tr>
+  <td><code>is_mobile</code>, <code>mobile_ids</code></td>
+  <td>which UAVs move (indices 4 and 5, shown to the user as UAVs 5 and 6)</td>
+</tr>
+<tr>
+  <td><code>pos</code></td>
+  <td>current positions, shape (U, 3)</td>
+</tr>
+<tr>
+  <td><code>_pos_hist</code>, <code>_vel_hist</code></td>
+  <td>position at each slot; velocity (v<sup>U</sup>, φ<sup>U</sup>) during each slot</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="methods-used-by-trackers">Methods used by trackers</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Method</th>
+  <th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>uav_pos(u, slot)</code></td>
+  <td>position of UAV u at that slot; if the slot was not recorded, the nearest recorded one</td>
+</tr>
+<tr>
+  <td><code>uav_vel(u, slot)</code></td>
+  <td>(speed, heading) during that slot; (0, 0) if unknown or static</td>
+</tr>
+<tr>
+  <td><code>model_for(u)</code></td>
+  <td>the <code>StaticUAVModel</code> or <code>MobileUAVModel</code> to use for users anchored at u</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="bookkeeping-used-by-the-simulator">Bookkeeping used by the simulator</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Method</th>
+  <th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>active(slot)</code></td>
+  <td>boolean array: static UAVs always; mobile UAVs from slot 2 on</td>
+</tr>
+<tr>
+  <td><code>snapshot(slot)</code></td>
+  <td>records the current positions for that slot (called at the start of each step)</td>
+</tr>
+<tr>
+  <td><code>set_motion(slot, new_pos, vels)</code></td>
+  <td>records velocities during the slot, then moves the UAVs</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Watch out.</strong> Indices are 0-based in code (UAV index 4) and 1-based in the paper and figures (UAV 5).</p>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>from isac_uav.config import SimConfig
+from isac_uav.simulation.network import Network
+net = Network(SimConfig())
+net.pos, net.mobile_ids, net.active(1), net.active(2)
+</code></pre>
+</main>
+</body>
+</html>

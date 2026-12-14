@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File-by-file walkthrough</title>
+<link rel="stylesheet" href="../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../theme.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/index.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1>File-by-file walkthrough</h1>
+<p class="sub">One page per source file. Use them when a piece of code is unclear: find the file, then the function.</p>
+
+<h2 id="how-each-page-is-organised">How each page is organised</h2>
+
+<p>Every page follows the same pattern, so you always know where to look:</p>
+
+<ol>
+<li><strong>At a glance</strong>: which part of the paper the file implements, what it depends on and who uses it.</li>
+<li><strong>The idea in plain words</strong>: the theory you need for this file, explained without derivations.
+Skip it if you already know it.</li>
+<li><strong>One section per function or class.</strong> Each section has:
+<ul>
+<li><strong>What it does</strong>: one or two sentences;</li>
+<li><strong>In / Out</strong>: the arguments and return values, with their shapes and units;</li>
+<li><strong>How</strong>: the key lines of code, with the paper equation next to them;</li>
+<li><strong>Watch out</strong>: the details that are easy to get wrong.</li>
+</ul></li>
+<li><strong>Try it</strong>: a few lines you can paste into Python (or a CLI command) to see the function work.</li>
+<li><strong>Tests and related pages.</strong></li>
+</ol>
+
+<div class="note">
+
+<p><strong>Shapes notation.</strong> <code>(K, M)</code> means a NumPy array with K rows and M columns. M = M<sub>t</sub> = 36 is
+the number of antennas (6×6); K is the number of users served by one UAV; U is the number of UAVs (6).
+"complex" means the array holds complex numbers. Angles are always in <strong>radians</strong> inside the code,
+even when the paper or the CLI talks in degrees.</p>
+
+</div>
+
+<h2 id="suggested-order">Suggested order</h2>
+
+<p>Read them in the order of the sidebar: it follows the data from the physics up to the figures.</p>
+
+<table>
+<thead>
+<tr>
+  <th>Step</th>
+  <th>Files</th>
+  <th>Question answered</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td><a href="config.html">config.py</a></td>
+  <td>What are the numbers?</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><a href="models/geometry.html">geometry</a>, <a href="models/antenna.html">antenna</a>, <a href="models/channel.html">channel</a>, <a href="models/sensing.html">sensing</a></td>
+  <td>What is the physics?</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><a href="tracking/evolution.html">evolution</a>, <a href="tracking/ekf.html">ekf</a>, <a href="tracking/beam_coverage.html">beam_coverage</a></td>
+  <td>What does a UAV believe about a user, and how sure is it?</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><a href="optimization/sca_irm.html">sca_irm</a>, <a href="optimization/coalition.html">coalition</a>, <a href="optimization/direction.html">direction</a></td>
+  <td>What does the network decide?</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><a href="simulation/network.html">network</a>, <a href="simulation/o2d.html">o2d</a>, <a href="simulation/parallel.html">parallel</a>, <a href="simulation/experiments.html">experiments</a></td>
+  <td>How does it run over time, and how is each figure computed?</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td><a href="plotting/figures.html">figures</a></td>
+  <td>How is each figure drawn?</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><a href="cli.html">cli</a>, <a href="scripts.html">scripts</a>, <a href="tests.html">tests</a></td>
+  <td>How do I run and check it?</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-libraries-the-code-leans-on">The libraries the code leans on</h2>
+
+<p>You will meet these calls everywhere. One line each:</p>
+
+<table>
+<thead>
+<tr>
+  <th>Call</th>
+  <th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>np.exp(1j * x)</code></td>
+  <td>e<sup>jx</sup>: <code>1j</code> is Python's imaginary unit</td>
+</tr>
+<tr>
+  <td><code>a.conj()</code>, <code>a.conj().T</code></td>
+  <td>complex conjugate, conjugate transpose (the paper's ·<sup>H</sup>)</td>
+</tr>
+<tr>
+  <td><code>A @ B</code></td>
+  <td>matrix product</td>
+</tr>
+<tr>
+  <td><code>np.outer(h, h.conj())</code></td>
+  <td>the matrix h h<sup>H</sup></td>
+</tr>
+<tr>
+  <td><code>np.linalg.eigh(A)</code></td>
+  <td>eigenvalues (ascending) and eigenvectors of a Hermitian matrix</td>
+</tr>
+<tr>
+  <td><code>np.kron(a, b)</code></td>
+  <td>Kronecker product ⊗</td>
+</tr>
+<tr>
+  <td><code>cp.Variable</code>, <code>cp.Parameter</code>, <code>cp.Problem(...).solve()</code></td>
+  <td>CVXPY: an unknown, a number that changes between solves, an optimisation problem</td>
+</tr>
+<tr>
+  <td><code>W &gt;&gt; 0</code> (CVXPY)</td>
+  <td>"W is positive semidefinite" (W ⪰ 0)</td>
+</tr>
+<tr>
+  <td><code>@dataclass(frozen=True)</code></td>
+  <td>a class that only holds values, which cannot be changed after creation</td>
+</tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>

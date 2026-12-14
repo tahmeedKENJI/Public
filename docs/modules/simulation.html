@@ -15,6 +15,7 @@
 <main>
 <h1><code>isac_uav/simulation/</code>: the protocol over time, and the experiments</h1>
 <p class="sub">Paper Sec. II-A (the O2D frame structure) and Sec. V (simulation settings). This is where the other three packages are wired together.</p>
+<div class="note"><strong>File-by-file walkthrough:</strong> <a href="../files/simulation/network.html">network.py</a> · <a href="../files/simulation/o2d.html">o2d.py</a> · <a href="../files/simulation/parallel.html">parallel.py</a> · <a href="../files/simulation/experiments.html">experiments.py</a>. Every function in plain words, with shapes, key lines and a "try it" snippet.</div>
 
 <h2 id="network-py-network"><code>network.py</code>: <code>Network</code></h2>
 <p>Holds the UAV positions and their history, so that a tracker can ask where its anchor UAV was in an earlier slot and

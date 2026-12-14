@@ -1,24 +1,156 @@
 {
   "title": "ISAC multi-UAV replication",
   "groups": [
-    {"title": "Overview", "pages": [{"file": "index.html", "label": "Home"}]},
-    {"title": "Guides", "pages": [
-      "guide/architecture.html",
-      "guide/execution-flow.html",
-      "guide/reading-guide.html",
-      "guide/cli.html",
-      "guide/tools.html",
-      "guide/assumptions.html",
-      "guide/results.html"
-    ]},
-    {"title": "Packages", "pages": [
-      "modules/config.html",
-      "modules/models.html",
-      "modules/tracking.html",
-      "modules/optimization.html",
-      "modules/simulation.html",
-      "modules/plotting.html"
-    ]},
-    {"title": "API reference", "api_index": "api/isac_uav.html", "api_dir": "api/isac_uav"}
+    {
+      "title": "Overview",
+      "pages": [
+        {
+          "file": "index.html",
+          "label": "Home"
+        },
+        {
+          "file": "guide/using-the-docs.html",
+          "label": "How to use these docs"
+        }
+      ]
+    },
+    {
+      "title": "Guides",
+      "pages": [
+        "guide/architecture.html",
+        "guide/execution-flow.html",
+        "guide/reading-guide.html",
+        "guide/cli.html",
+        "guide/tools.html",
+        "guide/assumptions.html",
+        "guide/results.html"
+      ]
+    },
+    {
+      "title": "Packages",
+      "pages": [
+        "modules/config.html",
+        "modules/models.html",
+        "modules/tracking.html",
+        "modules/optimization.html",
+        "modules/simulation.html",
+        "modules/plotting.html"
+      ]
+    },
+    {
+      "title": "Files",
+      "pages": [
+        {
+          "file": "files/index.html",
+          "label": "How these pages work"
+        },
+        {
+          "file": "files/config.html",
+          "label": "config.py"
+        },
+        {
+          "title": "models/",
+          "pages": [
+            {
+              "file": "files/models/geometry.html",
+              "label": "geometry.py"
+            },
+            {
+              "file": "files/models/antenna.html",
+              "label": "antenna.py"
+            },
+            {
+              "file": "files/models/channel.html",
+              "label": "channel.py"
+            },
+            {
+              "file": "files/models/sensing.html",
+              "label": "sensing.py"
+            }
+          ]
+        },
+        {
+          "title": "tracking/",
+          "pages": [
+            {
+              "file": "files/tracking/evolution.html",
+              "label": "evolution.py"
+            },
+            {
+              "file": "files/tracking/ekf.html",
+              "label": "ekf.py"
+            },
+            {
+              "file": "files/tracking/beam_coverage.html",
+              "label": "beam_coverage.py"
+            }
+          ]
+        },
+        {
+          "title": "optimization/",
+          "pages": [
+            {
+              "file": "files/optimization/sca_irm.html",
+              "label": "sca_irm.py"
+            },
+            {
+              "file": "files/optimization/coalition.html",
+              "label": "coalition.py"
+            },
+            {
+              "file": "files/optimization/direction.html",
+              "label": "direction.py"
+            }
+          ]
+        },
+        {
+          "title": "simulation/",
+          "pages": [
+            {
+              "file": "files/simulation/network.html",
+              "label": "network.py"
+            },
+            {
+              "file": "files/simulation/o2d.html",
+              "label": "o2d.py"
+            },
+            {
+              "file": "files/simulation/parallel.html",
+              "label": "parallel.py"
+            },
+            {
+              "file": "files/simulation/experiments.html",
+              "label": "experiments.py"
+            }
+          ]
+        },
+        {
+          "title": "plotting/",
+          "pages": [
+            {
+              "file": "files/plotting/figures.html",
+              "label": "figures.py"
+            }
+          ]
+        },
+        {
+          "file": "files/cli.html",
+          "label": "cli.py"
+        },
+        {
+          "file": "files/scripts.html",
+          "label": "scripts/ and notebook"
+        },
+        {
+          "file": "files/tests.html",
+          "label": "tests"
+        }
+      ]
+    },
+    {
+      "title": "API reference",
+      "api_index": "api/isac_uav.html",
+      "api_dir": "api/isac_uav"
+    }
   ]
 }

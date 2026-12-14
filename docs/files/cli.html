@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/cli.py and isac_uav/__main__.py</title>
+<link rel="stylesheet" href="../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../theme.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/cli.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/cli.py</code> and <code>isac_uav/__main__.py</code></h1>
+<p class="sub">The command line: <code>python -m isac_uav &lt;command&gt;</code> runs one step of the paper and prints what it computes.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>every part; each command names its equations</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td>the whole package, imported inside each command so start-up stays fast</td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td>you, from a shell; <code>scripts/setup_env.sh</code> calls <code>env</code></td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../guide/cli.html">Setup &amp; command line</a> (full command reference) · <a href="../api/isac_uav/cli.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="how-python-m-isac-uav-works">How <code>python -m isac_uav</code> works</h2>
+
+<p><code>python -m &lt;package&gt;</code> runs the package's <code>__main__.py</code>. Here that file contains just
+<code>from .cli import main; main()</code>. <code>main</code> builds an <code>argparse</code> parser with one sub-command per step; each
+sub-command is bound to a function <code>cmd_&lt;name&gt;(args)</code>.</p>
+
+<p>To add a command: write <code>cmd_mything(args)</code>, then register it in <code>build_parser()</code> with <code>add(...)</code> and
+its options.</p>
+
+<h2 id="shared-helpers">Shared helpers</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Helper</th>
+  <th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>_cfg(args)</code></td>
+  <td><code>SimConfig()</code>, with <code>--array N</code> (N×N UPA) and <code>--kmax</code> applied if given</td>
+</tr>
+<tr>
+  <td><code>_h(title)</code></td>
+  <td>prints a <code>=== title</code> section header</td>
+</tr>
+<tr>
+  <td><code>ROOT</code></td>
+  <td>the repository root, used to find <code>config.py</code>, <code>tests/</code>, the notebook and <code>docs/</code></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-commands-and-the-functions-behind-them">The commands and the functions behind them</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Command</th>
+  <th>Function</th>
+  <th>What it calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>env</code></td>
+  <td><code>cmd_env</code></td>
+  <td><code>importlib.metadata.version</code> for each tool; <code>cvxpy.installed_solvers()</code></td>
+</tr>
+<tr>
+  <td><code>params</code></td>
+  <td><code>cmd_params</code></td>
+  <td>reads the tags (<code>[Table III]</code>, ...) straight from the comments in <code>config.py</code>, including a block comment above a group of fields</td>
+</tr>
+<tr>
+  <td><code>steering</code></td>
+  <td><code>cmd_steering</code></td>
+  <td><code>UPA.steering</code>, <code>UPA.gain</code> at 0–20° pointing error</td>
+</tr>
+<tr>
+  <td><code>sensing</code></td>
+  <td><code>cmd_sensing</code></td>
+  <td><code>relative_spherical</code> → <code>reflection_coeff</code> → <code>snr0_*</code> → <code>snr1</code> → <code>measurement_covariance</code> → <code>ellipse_params</code>, for an omni and a directional echo</td>
+</tr>
+<tr>
+  <td><code>track</code></td>
+  <td><code>cmd_track</code></td>
+  <td><code>fig7_scenario</code> + <code>Simulator.step</code> per slot, printing the tracker state</td>
+</tr>
+<tr>
+  <td><code>coverage</code></td>
+  <td><code>cmd_coverage</code></td>
+  <td><code>coverage_points</code> for a circular uncertainty of <code>--sigma</code> degrees</td>
+</tr>
+<tr>
+  <td><code>beam</code></td>
+  <td><code>cmd_beam</code> via <code>_demo_uav</code></td>
+  <td>builds one UAV with 3 users and their coverage sets, then <code>sca_irm</code>; compares with zero-forcing</td>
+</tr>
+<tr>
+  <td><code>load</code></td>
+  <td><code>cmd_load</code></td>
+  <td><code>initial_preference</code> (static UAVs), then <code>coalition_game</code> with all six</td>
+</tr>
+<tr>
+  <td><code>plan</code></td>
+  <td><code>cmd_plan</code></td>
+  <td><code>initial_preference</code>, then <code>plan_targets</code> for the mobile UAVs</td>
+</tr>
+<tr>
+  <td><code>slot</code></td>
+  <td><code>cmd_slot</code></td>
+  <td><code>Simulator.step</code> on the full network, with a process pool</td>
+</tr>
+<tr>
+  <td><code>experiment</code></td>
+  <td><code>cmd_experiment</code></td>
+  <td><code>experiments.run_experiment</code> (cache-aware)</td>
+</tr>
+<tr>
+  <td><code>figure</code></td>
+  <td><code>cmd_figure</code></td>
+  <td><code>experiments.plot_experiment</code> (cache only)</td>
+</tr>
+<tr>
+  <td><code>test</code>, <code>notebook</code>, <code>docs</code></td>
+  <td><code>cmd_test</code>, <code>cmd_notebook</code>, <code>cmd_docs</code></td>
+  <td>pytest; <code>jupyter nbconvert --execute</code>; pdoc, then <code>scripts/build_docs.py</code></td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Watch out.</strong></p>
+
+<ul>
+<li><code>figure</code> needs the cache. If a figure was never computed, it raises "no cached data … run the
+experiment first".</li>
+<li><code>experiment --force</code> recomputes, which can take hours (see the compute budget on the
+<a href="../guide/results.html">results page</a>).</li>
+</ul>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>python -m isac_uav --help
+python -m isac_uav beam --help
+</code></pre>
+</main>
+</body>
+</html>

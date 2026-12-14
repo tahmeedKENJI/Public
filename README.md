@@ -50,70 +50,318 @@ built from the equations and the text of the paper.
 
 Open **`docs/index.html`** in a browser. It is a hierarchy of HTML pages:
 
-* **Overview** (`docs/index.html`).
+* **Overview** (`docs/index.html`), and **How to use these docs** (`docs/guide/using-the-docs.html`):
+  a map of the documentation, with the shortest route for each goal. Start there if the tree looks big.
 * **Guides**: architecture and design philosophy, execution flow, reading guide, setup and CLI,
   tools, assumptions and deviations, results.
-* **Per-package pages**: map every equation to the function that implements it.
+* **Packages**: map every equation to the function that implements it.
+* **Files** (`docs/files/`): one page per source file. Every function is explained in plain words, with
+  its inputs and outputs, the key lines, the pitfalls and a snippet to try. Use it when a piece of code is
+  unclear. The pages are written in Markdown under `docs/_src/` and built by `scripts/build_docs.py`.
 * **API reference** (`docs/api/`): generated from the docstrings.
 
 ## Setting up
 
+### What you need
+
+* Python 3.13 (the version everything was tested with), on Linux, macOS or WSL (Windows Subsystem for
+  Linux). Check with `python3 --version`.
+* About 1 GB of disk for the packages. No GPU, no MATLAB, no licence.
+
+### One-time setup
+
+Open a terminal in the repository root, the folder that contains this README:
+
 ```bash
-cd <repository root>   # where this README is
+cd path/to/the/repository
 ```
+
+Then run the setup script:
 
 ```bash
 bash scripts/setup_env.sh
 ```
 
+It takes about 30 seconds and does four things:
+
+1. creates `.venv/`, a private Python environment for this project, so nothing is installed system-wide;
+2. installs the exact package versions listed in `requirements.txt`;
+3. registers a Jupyter kernel called "Python (isac-uav)", so the notebook can use this environment;
+4. prints the tool versions and runs the 13 tests. The last lines should read `13 passed` and `Done`.
+
+To use a specific Python, run `PYTHON=python3.13 bash scripts/setup_env.sh` instead.
+
+### Every time you open a new terminal
+
+Activate the environment, so `python` means the project's Python:
+
 ```bash
 source .venv/bin/activate
 ```
 
-`setup_env.sh` creates `.venv/`, installs the pinned `requirements.txt` (Python 3.13), registers a Jupyter
-kernel `isac-uav`, prints the tool versions and runs the tests.
+Your prompt now starts with `(.venv)`. Run all commands below from the repository root.
 
 ## Running it
 
-Everything is reachable from one command, `python -m isac_uav <command>`, one step of the paper at a time:
+### How the commands work
+
+Every step of the paper can be run on its own with
+
+```
+python -m isac_uav <command> [options]
+```
+
+`python -m isac_uav` runs the package `isac_uav` as a program (its `__main__.py`). Each command:
+
+* runs one piece of the paper,
+* prints the intermediate numbers with the equation they come from,
+* finishes in seconds, unless noted otherwise.
+
+Every command takes `--help`, e.g. `python -m isac_uav beam --help`. Run them in the order below:
+it follows the paper from the parameters up to the figures. The full reference is `docs/guide/cli.html`,
+and the code behind each command is explained in `docs/files/cli.html`.
+
+### Step 0: check the installation
 
 ```bash
-python -m isac_uav params            # every parameter and its source
+python -m isac_uav env
+```
+
+This prints the Python version, the number of CPU cores and the version of each tool, then the
+convex-optimisation solvers CVXPY can use. `SCS` must be in that list, because it is the solver this
+replication uses.
+
+### Step 1: the parameters (Table III, Sec. V)
+
+```bash
+python -m isac_uav params
+```
+
+This prints every parameter with its value and its source tag:
+
+```
+  P_tmax_dbm             30.0                                          [Table III]
+  ...
+  n_sam                  256                                           [ASSUMED]
+  ...
+  derived: wavelength 10 mm, P_Tmax 1.00 W, noise 5.01e-12 W, Mt 36
+```
+
+* `[Table III]` / `[Sec. V]`: taken from the paper.
+* `[ASSUMED]`: the paper does not say, so we chose a value (see "Assumptions" below).
+* `[IMPLEMENTATION]`: a solver setting.
+
+Option: `--array 8` shows the values for an 8×8 array.
+
+### Step 2: the antenna array, eq. (6)
+
+```bash
+python -m isac_uav steering
+```
+
+This builds the 6×6 array's steering vector toward the Fig. 9 user (θ = 138°, φ = 60°) and points a beam
+at it. Then it shows how much gain is left when the user is a little off the beam's direction:
+
+```
+    0 deg off:  36.00  (  0.00 dB vs full gain Mt=36)
+    5 deg off:  31.56  ( -0.57 dB vs full gain Mt=36)
+   10 deg off:  20.15  ( -2.52 dB vs full gain Mt=36)
+   20 deg off:   1.52  (-13.75 dB vs full gain Mt=36)
+```
+
+**How to read it.** A beam aimed 10° wrong loses half its power, and one 20° wrong almost all of it.
+That is why the rest of the paper works so hard on knowing where users are.
+
+Options: `--theta`, `--phi` (degrees), `--array N`.
+
+### Step 3: sensing accuracy, eqs. (15)–(24)
+
+```bash
+python -m isac_uav sensing
+```
+
+This compares the radar echo of the same user with an omnidirectional signal (slot 1) and with a beam
+pointed at it (later slots):
+
+```
+=== omnidirectional echo
+  SNR0 (per antenna, eq. 15)   -34.1 dB
+  std theta 1.973 deg, std phi 2.192 deg   (eqs. 19-22)
+  99 % ellipse semi-axes [0.1161 0.1045] rad
+=== directional (beam on the user) echo
+  SNR0 (per antenna, eq. 15)   -18.5 dB
+  std theta 0.329 deg, std phi 0.365 deg   (eqs. 19-22)
+```
+
+**How to read it.** The beam makes the echo about 15 dB stronger, so the angle error drops from about 2°
+to about 0.3°. This is the core idea of the omni-to-directional (O2D) protocol: one coarse omni look,
+then beams that keep the tracking sharp.
+
+Options: `--uav X Y`, `--user X Y` (metres) to move them.
+
+### Step 4: tracking one user, eqs. (25)–(36)
+
+```bash
+python -m isac_uav track
+```
+
+This takes about 15 s. It runs the Fig. 7 scenario: one UAV, one user moving at 30 m/s. Each line is one
+10 ms slot:
+
+```
+  slot 1: omni  rate  0.00 bps/Hz  99% ellipse used this slot - rad            | tracker after update: -
+  slot 2: beam  rate  6.75 bps/Hz  99% ellipse used this slot [0.1161 0.1045] rad | ... v 31.7 m/s, heading 35.0 deg
+  slot 3: beam  rate  8.00 bps/Hz  99% ellipse used this slot [0.0306 0.0271] rad | ...
+```
+
+**How to read it.**
+
+* **"99% ellipse"** is how uncertain the predicted direction was when that slot's beam was designed.
+  It shrinks every slot, as in Fig. 7(a).
+* **"rate"** rises as the ellipse shrinks.
+* **"tracker"** is the filter's estimate of speed and heading (truth: 30 m/s, 45°).
+
+Option: `--feedback` runs the paper's feedback-based benchmark (10× weaker sensing); the ellipses stay larger.
+
+### Step 5: from uncertainty to "directions to cover", eq. (45h)
+
+```bash
+python -m isac_uav coverage --sigma 1
+```
+
+This turns an angular uncertainty (here 1°) into the 99 % ellipse and counts the grid points inside it.
+The beam optimiser gets one constraint per point. Try `--sigma 0.3` and `--sigma 3` to see the count
+change.
+
+### Step 6: designing one UAV's beams, Algorithm 1
+
+```bash
+python -m isac_uav beam
+```
+
+This takes about 15 s. It sets up one UAV with 3 users and runs SCA-IRM:
+
+```
+  SCA iterations 2 (12.7 s), B_k = 0.72 (= 0.02 Mt), QoS dropped: False
+  IRM iterations per user [0, 0, 0] (0.0 s), skipped (already rank 1): [True, True, True]
+  rates (bps/Hz): [6.96 7.14 6.79]   total 20.89
+```
+
+**How to read it.**
+
+* **SCA** converged in 2 iterations.
+* **B_k** is how much beam gain may drop inside each user's ellipse; the smallest feasible value was used.
+* **IRM** was not needed, because the beams were already single beams ("rank 1").
+* **Rates** are per user.
+
+Option: `--sigma 2` pretends the predictions are less certain, so the beams get wider and the rates drop.
+
+### Step 7: who serves whom, Algorithm 2
+
+```bash
+python -m isac_uav load
+```
+
+This drops 16 users, assigns each to its nearest static UAV (some are left out), then runs the coalition
+game with all 6 UAVs:
+
+```
+  users per UAV [3, 2, 4, 4, 0, 0], unconnected 3
+  total rate per round [48.64, 97.73, 99.23, 99.23]
+  users per UAV [2, 4, 3, 4, 1, 2], unconnected 0
+```
+
+**How to read it.** The total rate rises round by round, and stops changing when no user can improve
+it by switching UAV. Every user ends up connected. Options: `--users`, `--seed`, `--kmax`.
+
+### Step 8: where the mobile UAVs fly, Sec. IV-C
+
+```bash
+python -m isac_uav plan
+```
+
+This prints each mobile UAV's target (the Fermat point of the users it should help) and how many slots
+it needs to get there at 30 m/s.
+
+### Step 9: the whole protocol, slot by slot
+
+```bash
+python -m isac_uav slot --slots 3 --users 8
+```
+
+This runs the full network: all of the above, in order, every slot. Slot 1 is instant; each later slot
+takes about a minute, because every UAV solves its beam problem (in parallel on your CPU cores):
+
+```
+  slot   1 omni  total    8.9 bps/Hz  per UAV [0.0, 3.5, 1.7, 3.6, 0.0, 0.0]  loads [0, 1, 2, 1, 0, 0]  unconnected 4
+  slot   2 beam  total   57.9 bps/Hz  per UAV [7.6, 8.1, 13.2, 8.2, 7.7, 13.0]  loads [1, 1, 2, 1, 1, 2]  unconnected 0
+```
+
+Options:
+
+* `--scheme fixed` or `--scheme feedback` runs a benchmark instead of the proposed scheme;
+* `--no-dp` turns off direction planning;
+* `--kmax`, `--array` and `--workers` set the user limit, the array size and the number of processes.
+
+### Step 10: the figures of Section V
+
+The data behind every figure is already computed and stored in `results/cache/`. To (re)draw the
+figures from it:
+
+```bash
+python -m isac_uav figure fig3 fig4 fig5 fig6 fig7 fig8 fig9
+```
+
+The PNGs appear in `results/figures/`; `docs/guide/results.html` compares each with the paper.
+
+To recompute a figure's data, use `experiment`. It uses the cache if present; `--force` recomputes:
+
+```bash
+python -m isac_uav experiment fig7
+```
+
+| Figure | `experiment` run time (4 cores) |
+|---|---|
+| fig7 (also gives fig9) | about 1 min |
+| fig3 | about 8 min |
+| fig6, fig8 | about 1 h each |
+| fig5 | about 2 h |
+| fig4 | about 5 h |
+
+To recompute everything unattended (about 6 hours), in the background, with a log:
+
+```bash
+nohup python scripts/precompute.py > results/logs/precompute.log 2>&1 &
+```
+
+### Step 11: the notebook
+
+`replication.ipynb` runs everything above in one place, with explanations between the cells. Open it in
+Jupyter (or VS Code) and pick the "Python (isac-uav)" kernel. With the cache in place it runs in about a
+minute.
+
+```bash
+python -m isac_uav notebook          # or run it headless; it is saved with its outputs
+```
+
+### Housekeeping
+
+```bash
+python -m isac_uav test              # the 13 tests (about 5 s)
 ```
 
 ```bash
-python -m isac_uav sensing           # eqs. (15)-(24)
+python -m isac_uav docs              # rebuild the API reference and the documentation's navigation
 ```
 
-```bash
-python -m isac_uav track             # EKF on the Fig. 7 user
-```
+### If something goes wrong
 
-```bash
-python -m isac_uav beam              # Algorithm 1 for one UAV
-```
-
-```bash
-python -m isac_uav load              # Algorithm 2
-```
-
-```bash
-python -m isac_uav slot --slots 3    # the full O2D protocol, slot by slot
-```
-
-```bash
-python -m isac_uav figure fig7       # redraw a figure from the cache
-```
-
-`python -m isac_uav --help` lists all commands; `docs/guide/cli.html` explains each one.
-To fill the whole cache (hours):
-
-```bash
-python scripts/precompute.py
-```
-
-Then open `replication.ipynb`. With the cache in place the notebook runs in about a minute;
-without it, every heavy cell computes its experiment (hours in total; see "Compute budget").
+| Symptom | Likely cause |
+|---|---|
+| `No module named isac_uav` | you are not in the repository root, or the environment is not activated |
+| `no cached data for figN` | that figure was never computed: run `python -m isac_uav experiment figN` |
+| `SCS` missing from `env` | the packages did not install: rerun `bash scripts/setup_env.sh` |
+| a slot takes much longer than a minute | other programs are using the cores; try `--workers 2` |
 
 ## How each part of the paper maps to code
 

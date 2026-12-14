@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/tracking/ekf.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/tracking/ekf.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/tracking/ekf.py</code></h1>
+<p class="sub"><code>UserTracker</code>: everything one UAV believes about one user, and how sure it is, updated slot by slot.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. II-B-3: initialisation (25)–(26), Extended Kalman Filter (27)–(34)</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td><code>tracking/evolution.py</code> (models, Jacobians), <code>models/geometry.wrap_angle</code></td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/o2d.py</code>: one tracker per user, in <code>Simulator.trackers</code></td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/tracking.html">tracking</a> · <a href="../../api/isac_uav/tracking/ekf.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>A <strong>Kalman filter</strong> keeps two things about each user:</p>
+
+<ul>
+<li>the <strong>estimate</strong> e: the best guess of the state;</li>
+<li>the <strong>covariance</strong> P: how uncertain that guess is (a 5×5 matrix; large means unsure).</li>
+</ul>
+
+<p>Every slot it does two steps:</p>
+
+<ol>
+<li><strong>Predict.</strong> Move the estimate forward with the evolution model g. The uncertainty grows, because
+the user may have deviated: P ← G P G<sup>T</sup> + Q.</li>
+<li><strong>Update.</strong> A new radar measurement m arrives with its own uncertainty R (from the CRLB). Blend the
+prediction and the measurement, trusting whichever is more certain. The <strong>Kalman gain</strong> K decides
+the weighting. The uncertainty shrinks.</li>
+</ol>
+
+<p>"Extended" means g and h are not linear, so they are linearised at the current estimate (the Jacobians
+G and H).</p>
+
+<p>The <strong>predicted</strong> angles and their 2×2 covariance are what the beam designer uses. The covariance
+becomes the confidence ellipse of Fig. 7, and the ellipse becomes the coverage constraint.</p>
+
+<h2 id="life-of-a-tracker">Life of a tracker</h2>
+
+<pre><code>measurement #1 --eq. (25)--&gt;  position known, velocity unknown
+                               prediction: "the user stays where it is", uncertainty grows by Q
+measurement #2 --eq. (26)--&gt;  heading from the two positions; speed from the Doppler  [ASSUMED]
+measurement #3+ --EKF------&gt;  predict (29)-(31), update (32)-(34)
+</code></pre>
+
+<h2 id="usertracker-cfg-anchor-net"><code>UserTracker(cfg, anchor, net)</code></h2>
+
+<p><strong>What it does.</strong> Creates an empty tracker attached to an <strong>anchor</strong> UAV, the UAV whose coordinates the
+state is expressed in. The anchor's model (static or mobile) comes from <code>net.model_for(anchor)</code>.</p>
+
+<p><strong>Attributes.</strong> <code>e</code> (state), <code>P</code> (covariance), <code>slot</code> (slot of the last update), <code>n_meas</code> (number of
+measurements so far), <code>anchor</code>, <code>model</code>.</p>
+
+<h2 id="predict-to-slot-net-eqs-29-31"><code>predict_to(slot, net)</code>: eqs. (29)–(31)</h2>
+
+<p><strong>What it does.</strong> Returns the predicted (e, P) for a later slot <strong>without changing</strong> the tracker. It is
+called by <code>prediction()</code> and by <code>update()</code>.</p>
+
+<p><strong>How.</strong> It repeats one step per elapsed slot:</p>
+
+<pre><code>if n_meas &lt; 2:                 # velocity unknown: hold position, grow uncertainty
+    e = g([theta, phi, d, 0, 0], vel);   P = P + Q
+else:
+    G = numerical_jacobian(g, e)          # eq. (30)
+    e = g(e, vel)                         # eq. (29)
+    P = G @ P @ G.T + Q                   # eq. (31)
+</code></pre>
+
+<p><strong>Watch out.</strong> <code>vel</code> is the anchor UAV's velocity during that slot (<code>net.uav_vel</code>). It is zero for static
+UAVs, and it matters for mobile ones (eq. 37).</p>
+
+<h2 id="prediction-slot-net"><code>prediction(slot, net)</code></h2>
+
+<p><strong>What it does.</strong> Packages what the beam designer needs for that slot:</p>
+
+<table>
+<thead>
+<tr>
+  <th>Key</th>
+  <th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>theta</code>, <code>phi</code>, <code>d</code></td>
+  <td>predicted direction and distance (from the model's <code>angles</code>)</td>
+</tr>
+<tr>
+  <td><code>Sigma_rad</code></td>
+  <td>2×2 covariance of (θ, φ): the confidence ellipse</td>
+</tr>
+<tr>
+  <td><code>pos</code></td>
+  <td>predicted global position (x, y, z), used by load and direction planning</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="update-slot-m-r-net-eqs-25-26-32-34"><code>update(slot, m, R, net)</code>: eqs. (25)–(26), (32)–(34)</h2>
+
+<p><strong>What it does.</strong> Takes a measurement m = (θ, φ, range, radial velocity) with covariance R. One of
+three branches runs, depending on <code>n_meas</code>:</p>
+
+<ol>
+<li><strong>First measurement (eq. 25).</strong> The state is (θ, φ, d, 0, 0). The position part of P comes from R
+mapped through the coordinate change; the speed gets a broad prior (<code>init_sigma_v</code> = 5 m/s), and the
+heading is completely unknown (variance π²).</li>
+<li><strong>Second measurement (eq. 26).</strong> The heading is the direction from the first position to the second:
+<code>phiv = arctan2(dy, dx)</code>. The paper gives no speed, so we take it from the Doppler: v = v<sub>r</sub> /
+(sinθ cos(φ − φ<sub>v</sub>)). If that projection is too small to be reliable (&lt; 0.3), the speed comes
+from the displacement instead. A negative speed means the user actually moves the other way, so the
+heading is flipped. The result is clipped to <code>max_user_speed</code>.</li>
+<li><strong>Third and later (eqs. 32–34): the standard EKF update.</strong></li>
+</ol>
+
+<pre><code>e_pred, P_pred = predict_to(slot)
+H = numerical_jacobian(h, e_pred)              # measurement Jacobian
+S = H P_pred H^T + R                           # innovation covariance
+K = P_pred H^T S^-1                            # Kalman gain, eq. (32)
+e = e_pred + K (m - h(e_pred))                 # eq. (33), residual with wrapped azimuth
+P = (I - K H) P_pred                           # eq. (34), then symmetrised
+</code></pre>
+
+<p><strong>Watch out.</strong> The heading after measurement #2 can be off by ~10°: two positions only 0.3 m apart,
+each with centimetre-level error, give a rough direction. The EKF then corrects it over the following
+slots (see <code>python -m isac_uav track</code>).</p>
+
+<h2 id="handover-new-anchor-net"><code>handover(new_anchor, net)</code></h2>
+
+<p><strong>What it does.</strong> When the load optimisation moves a user to another UAV, the state is re-expressed in
+the new UAV's coordinates:</p>
+
+<pre><code>state --to_global (old UAV)--&gt; (x, y, z, v, phiv) --from_global (new UAV)--&gt; new state
+P_new = J2 J1 P J1^T J2^T       # covariance through both coordinate changes (Jacobians J1, J2)
+</code></pre>
+
+<p><strong>Why.</strong> The paper doesn't discuss this step, but it is forced by the state definition: a state relative
+to UAV 1 is meaningless to UAV 3. Without it, the next prediction would be in the wrong coordinates.</p>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>python -m isac_uav track
+</code></pre>
+
+<p>This runs the Fig. 7 scenario for 5 slots and prints, per slot, the rate, the ellipse used and the
+tracker's speed and heading. To look inside:</p>
+
+<pre><code>from isac_uav.config import SimConfig
+from isac_uav.simulation.experiments import fig7_scenario
+from isac_uav.simulation.o2d import Simulator, Scheme
+cfg, users = fig7_scenario(SimConfig())
+sim = Simulator(cfg, Scheme(direction_planning=False), users, seed=1)
+for _ in range(4): _ = sim.step()       # 4 slots (the first beams are solved in slot 2)
+tr = sim.trackers[0]
+tr.n_meas, tr.e, tr.P.diagonal()
+</code></pre>
+
+<h2 id="tests-and-related-pages">Tests and related pages</h2>
+
+<ul>
+<li>The tracker is exercised end to end by the Fig. 7 experiment; its building blocks by the
+<code>evolution</code> tests.</li>
+<li>Next: <a href="beam_coverage.html">beam_coverage.py</a> turns <code>Sigma_rad</code> into the set of directions to cover.</li>
+</ul>
+</main>
+</body>
+</html>

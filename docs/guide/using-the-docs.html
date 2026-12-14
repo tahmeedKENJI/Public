@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to use these docs</title>
+<link rel="stylesheet" href="../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../theme.css">
+<script src="../nav-data.js"></script>
+<script src="../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/guide/using-the-docs.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1>How to use these docs</h1>
+<p class="sub">A map of the documentation and the shortest route through it for what you want to do. You never need
+to read everything.</p>
+
+<h2 id="the-map-in-one-picture">The map in one picture</h2>
+
+<pre><code>                        index.html   (start: the paper in five sentences)
+                             |
+       +---------------------+---------------------+---------------------+
+       |                     |                     |                     |
+     GUIDES               PACKAGES               FILES             API REFERENCE
+  "why and how"     "which equation is    "what does this     "exact signatures"
+                         where"               code do"
+  7 pages,            1 page per          1 page per file,    generated from the
+  read once           folder              function by         code: every class
+                                          function            and function
+</code></pre>
+
+<p>The four branches go from <strong>broad to narrow</strong>. Each page links one level down, so you can always
+drill in and never need to come back up through the tree.</p>
+
+<table>
+<thead>
+<tr>
+  <th>Branch</th>
+  <th>Read it when</th>
+  <th>Depth</th>
+  <th>Typical time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>Overview</strong> (Home)</td>
+  <td>first visit</td>
+  <td>the whole project, no detail</td>
+  <td>5 min</td>
+</tr>
+<tr>
+  <td><strong>Guides</strong></td>
+  <td>you want the reasons, the run order, or how the results compare</td>
+  <td>one topic per page</td>
+  <td>10–20 min each</td>
+</tr>
+<tr>
+  <td><strong>Packages</strong></td>
+  <td>you have a paper equation and want the function that implements it</td>
+  <td>equation → function tables</td>
+  <td>5–10 min each</td>
+</tr>
+<tr>
+  <td><strong>Files</strong></td>
+  <td>a piece of code is unclear</td>
+  <td>every function: idea, inputs/outputs, key lines, pitfalls</td>
+  <td>5–15 min each</td>
+</tr>
+<tr>
+  <td><strong>API reference</strong></td>
+  <td>you need the exact arguments or want to see the source</td>
+  <td>complete, terse</td>
+  <td>look-up</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="routes-by-goal">Routes by goal</h2>
+
+<h3>"I have 15 minutes and want the big picture"</h3>
+
+<ol>
+<li><a href="../index.html">Home</a>: the five sentences and the file tree.</li>
+<li><a href="execution-flow.html">Execution flow</a>: just the diagram of <code>step()</code>.</li>
+<li><a href="results.html">Results</a>: the summary table at the top.</li>
+</ol>
+
+<h3>"I'm reading the paper and want to see section X in code"</h3>
+
+<ol>
+<li><a href="reading-guide.html">Reading guide</a>, the table "Pass 2: the reading order": it gives, per paper
+section, the file and the command to run.</li>
+<li>The matching <strong>Packages</strong> page: find the equation number in its tables.</li>
+<li>The function's section in <strong>Files</strong> for the details.</li>
+</ol>
+
+<h3>"This piece of code confuses me"</h3>
+
+<ol>
+<li>Open <strong>Files</strong> → the file. The sidebar lists every function of that page.</li>
+<li>Read "The idea in plain words" if the theory is the obstacle, or jump to the function if the code is.</li>
+<li>Run the "Try it" lines and look at the actual values.</li>
+<li>Still stuck: the <strong>API reference</strong> page of that module has a "View Source" button under every function.</li>
+</ol>
+
+<h3>"I don't understand a concept (Kalman filter, CRLB, SCA, ...)"</h3>
+
+<p>The "idea in plain words" sections explain each concept where it is used:</p>
+
+<table>
+<thead>
+<tr>
+  <th>Concept</th>
+  <th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>steering vector, beam gain</td>
+  <td><a href="../files/models/antenna.html">antenna.py</a></td>
+</tr>
+<tr>
+  <td>SINR, rate, interference</td>
+  <td><a href="../files/models/channel.html">channel.py</a></td>
+</tr>
+<tr>
+  <td>radar echo SNR, CRLB</td>
+  <td><a href="../files/models/sensing.html">sensing.py</a></td>
+</tr>
+<tr>
+  <td>state, evolution and measurement models</td>
+  <td><a href="../files/tracking/evolution.html">evolution.py</a></td>
+</tr>
+<tr>
+  <td>Kalman filter (predict / update)</td>
+  <td><a href="../files/tracking/ekf.html">ekf.py</a></td>
+</tr>
+<tr>
+  <td>confidence ellipse, chi-square</td>
+  <td><a href="../files/tracking/beam_coverage.html">beam_coverage.py</a></td>
+</tr>
+<tr>
+  <td>non-convexity, SDR, SCA, rank minimisation</td>
+  <td><a href="../files/optimization/sca_irm.html">sca_irm.py</a></td>
+</tr>
+<tr>
+  <td>coalition game, water-filling</td>
+  <td><a href="../files/optimization/coalition.html">coalition.py</a></td>
+</tr>
+<tr>
+  <td>Fermat point</td>
+  <td><a href="../files/optimization/direction.html">direction.py</a></td>
+</tr>
+<tr>
+  <td>frames, slots, omni vs directional</td>
+  <td><a href="../files/simulation/o2d.html">o2d.py</a></td>
+</tr>
+<tr>
+  <td>CCDF (Fig. 5)</td>
+  <td><a href="../files/plotting/figures.html">figures.py</a></td>
+</tr>
+</tbody>
+</table>
+
+<h3>"I want to run things"</h3>
+
+<ol>
+<li><a href="cli.html">Setup &amp; command line</a>: environment setup, then the commands in order.</li>
+<li>The README has the same commands with what each one prints.</li>
+<li><a href="../files/scripts.html">scripts</a> for the long runs and the notebook.</li>
+</ol>
+
+<h3>"A result disagrees with the paper"</h3>
+
+<ol>
+<li><a href="results.html">Results</a>: the figure's section says what we got and why it differs.</li>
+<li><a href="assumptions.html">Assumptions &amp; deviations</a>: "Things to suspect first".</li>
+<li>The file pages of the suspects (usually <a href="../files/models/sensing.html">sensing.py</a> and
+<a href="../files/optimization/sca_irm.html">sca_irm.py</a>).</li>
+</ol>
+
+<h3>"I want to change or extend the code"</h3>
+
+<ol>
+<li><a href="architecture.html">Architecture</a>: which layer the change belongs in.</li>
+<li>The file page of what you change, then <a href="../files/tests.html">tests</a>: add a test for your claim.</li>
+<li>If you add a page to these docs: <a href="../files/scripts.html#build-docs-py">scripts → build_docs.py</a>.</li>
+</ol>
+
+<h2 id="getting-around">Getting around</h2>
+
+<ul>
+<li><strong>The panel on the left</strong> is the whole tree. Open a branch to see its pages, open a page to see its
+sections. The section you are reading is highlighted. <strong>⌂ Home</strong> is always at the top.</li>
+<li><strong>Hide the panel</strong> with <strong>«</strong> or the <code>\</code> key; bring it back with <strong>☰</strong> (or <code>\</code> again).</li>
+<li><strong>Appearance</strong> (theme, font, text size) is in the dropdown at the top of the panel.</li>
+<li>The panel and the appearance follow you from page to page and into new tabs.</li>
+<li><strong>Searching.</strong> Use your browser's find (Ctrl+F / ⌘F) inside a page. To search the code itself, look
+for the equation number: every implementing line carries a comment such as <code># eq. (17)</code>.</li>
+</ul>
+
+<h2 id="what-you-can-safely-skip">What you can safely skip</h2>
+
+<ul>
+<li>The API reference, unless you need an exact signature: the Files pages cover the same code in words.</li>
+<li>"Lag sums" in <a href="../files/models/antenna.html">antenna.py</a> and the speed-up notes in
+<a href="../files/optimization/sca_irm.html">sca_irm.py</a>: they make the code faster without changing the maths.</li>
+<li><a href="../files/simulation/parallel.html">parallel.py</a>, <a href="../files/cli.html">cli.py</a> and
+<a href="../files/scripts.html">scripts</a>: plumbing, useful only when running or changing things.</li>
+</ul>
+</main>
+</body>
+</html>

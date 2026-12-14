@@ -15,3 +15,4 @@ jupyter_client==8.10.0
 # Tests and documentation
 pytest==9.1.1
 pdoc==16.0.0
+markdown2==2.5.6            # Markdown sources of the docs (docs/_src)

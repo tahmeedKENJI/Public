@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/optimization/direction.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/optimization/direction.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/optimization/direction.py</code></h1>
+<p class="sub">Where the two mobile UAVs fly: toward the users who need them.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. IV-C (direction planning of mobile UAVs)</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td>NumPy, <code>scipy.optimize.minimize</code></td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/o2d.py</code> (end of every slot, direction-planning schemes), the CLI <code>plan</code> command, tests</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/optimization.html">optimization</a> · <a href="../../api/isac_uav/optimization/direction.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>The paper's rule: a mobile UAV first goes after users who are <strong>left out</strong> because their nearest UAV
+is full. If everyone is connected, it moves to the best spot for <strong>its own</strong> users.</p>
+
+<p>"Best spot for a group of points" means the point with the smallest <strong>total distance</strong> to all of them:
+the <strong>Fermat point</strong> (also called the geometric median). For three points forming a right triangle it is
+inside the triangle, not at its centroid. There is no closed formula for many points, so it is found
+numerically.</p>
+
+<h2 id="fermat-point-points"><code>fermat_point(points)</code></h2>
+
+<p><strong>What it does.</strong> Minimises Σ‖x − p<sub>i</sub>‖ over x in the ground plane, starting from the centroid,
+with Nelder–Mead: the same simplex method as MATLAB's <code>fminsearch</code>, which the paper uses.</p>
+
+<p><strong>Watch out.</strong> Only x and y are used (the UAV keeps its height). With a single point, the point itself
+is returned.</p>
+
+<h2 id="plan-targets-mobile-ids-uav-pos-assign-user-pos-est-detected"><code>plan_targets(mobile_ids, uav_pos, assign, user_pos_est, detected)</code></h2>
+
+<p><strong>What it does.</strong> Returns <code>{u: target (x, y) or None}</code> for each mobile UAV.</p>
+
+<pre><code>unconnected = detected users with assign == -1
+each unconnected user -&gt; the nearest mobile UAV
+for each mobile UAV:
+    has unconnected users -&gt; Fermat point of those users
+    else, has own users   -&gt; Fermat point of its own users
+    else                  -&gt; None (hover)
+</code></pre>
+
+<p><strong>Watch out.</strong> It uses <em>estimated</em> positions (from the trackers), never the true ones.</p>
+
+<h2 id="step-toward-pos-target-speed-t"><code>step_toward(pos, target, speed, T)</code></h2>
+
+<p><strong>What it does.</strong> Moves at most speed × T toward the target and returns the new position and the
+velocity (v<sup>U</sup>, φ<sup>U</sup>) during the slot. The mobile-UAV tracking model (37) needs that velocity.</p>
+
+<p><strong>Watch out.</strong> At the Table III values (30 m/s, 10 ms) one step is 0.3 m: 30 m over the whole 100-slot
+run of Fig. 6. This small range is why direction planning shows little benefit here
+(see <a href="../../guide/results.html#fig-6-with-vs-without-direction-planning">results</a>).</p>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>python -m isac_uav plan
+</code></pre>
+
+<pre><code>from isac_uav.optimization.direction import fermat_point
+import numpy as np
+fermat_point(np.array([[0, 0], [1, 0], [0, 1.0]]))    # [0.211, 0.211], not the centroid [0.333, 0.333]
+</code></pre>
+
+<h2 id="tests-and-related-pages">Tests and related pages</h2>
+
+<ul>
+<li><code>test_fermat_point_of_right_triangle</code></li>
+<li>Next: <a href="../simulation/network.html">simulation/network.py</a> records where the UAVs went.</li>
+</ul>
+</main>
+</body>
+</html>

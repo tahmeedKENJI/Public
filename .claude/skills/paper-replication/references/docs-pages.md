@@ -44,6 +44,26 @@ the docs work offline.
    figure with the image (`../../results/figures/...`), what the paper says, what we got, and why any
    gap exists (`.warn` box for things not reproduced).
 
+## Docs reading guide: `docs/guide/using-the-docs.html`
+A map of the branches (from broad to narrow) with "read it when" and typical time per branch.
+Then routes by goal:
+* the big picture in 15 minutes;
+* a paper section in code;
+* a confusing piece of code;
+* a concept;
+* running things;
+* a result that disagrees;
+* extending the code.
+
+Also a table of where each concept is explained, how to get around (panel, hide, appearance, search),
+and what can safely be skipped.
+
+## Files: `docs/files/**` (Markdown sources in `docs/_src/files/`)
+One page per source file, from `assets/docs/file_page_template.md`, plus `files/index.md`, which
+explains the page pattern, the shape notation, the suggested order and the library calls readers meet
+everywhere. List them in `_nav.json` as nested groups per package, with short labels (`antenna.py`).
+Link each package page to its file pages.
+
 ## Level 3: `docs/modules/<layer>.html`
 One per package (and one for `config`): conventions first, then for each file a table of
 `function → equation → what it computes`, worked formulas in a `.flow` block where a chain of

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/optimization/sca_irm.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/optimization/sca_irm.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/optimization/sca_irm.py</code></h1>
+<p class="sub">Algorithm 1: designing one UAV's beams. This is the hardest file in the project, so it is broken into
+small steps below.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. III (problem 45/46), Sec. IV-A, Algorithm 1, eqs. (43)–(55), Appendix</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td>NumPy, CVXPY (with the SCS solver)</td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/o2d.py</code>: one call per UAV per directional slot, in parallel; the CLI <code>beam</code> command; the slow test</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/optimization.html">optimization</a> · <a href="../../api/isac_uav/optimization/sca_irm.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p><strong>The goal.</strong> A UAV serving K users picks K beams w<sub>1</sub>…w<sub>K</sub> (36 complex weights each) to
+<strong>maximise the sum of the users' rates</strong>, subject to:</p>
+
+<ul>
+<li>total power ≤ P<sub>Tmax</sub> = 1 W (45a);</li>
+<li>every user gets at least Γ = 1 bps/Hz (45d);</li>
+<li><strong>beam coverage</strong> (45h): the gain anywhere in each user's 99 % ellipse may be at most
+B·tr(W) below the gain at the predicted centre.</li>
+</ul>
+
+<p><strong>Why it is hard.</strong> The rate log₂(1 + SINR) has the other users' beams in the denominator, so it is
+<strong>non-convex</strong>: there can be many local optima, and no solver guarantees the best one. The paper's
+recipe is a standard two-stage trick.</p>
+
+<p><strong>Step 0, lift.</strong> Replace each vector w<sub>k</sub> by the matrix W<sub>k</sub> = w<sub>k</sub>w<sub>k</sub><sup>H</sup>
+(36×36, positive semidefinite, rank one). Every power is now <em>linear</em> in W: |h<sup>H</sup>w|² = tr(H W)
+with H = hh<sup>H</sup>. The only remaining difficulties are the log of a ratio and "rank one".</p>
+
+<p><strong>Stage 1, SCA (successive convex approximation).</strong> The rate is log(total) − log(interference + 1).
+The first term is concave (fine to maximise). The second is replaced by its tangent line at the
+current guess. A tangent lies above a concave function, so subtracting it gives a <strong>lower bound</strong> on
+the rate, and that bound is convex to maximise. Solve, move the guess to the solution, and repeat a few
+times. The rank-one requirement is dropped in this stage (the "semidefinite relaxation").</p>
+
+<p><strong>Stage 2, IRM (iterative rank minimisation).</strong> If a W<sub>k</sub> came out with more than one
+significant eigenvalue, it is not a single beam. IRM pushes it back to rank one by penalising all
+eigenvalues except the largest, more strongly each round.</p>
+
+<p><strong>Last step, extract.</strong> w<sub>k</sub> = √λ<sub>max</sub> × the top eigenvector of W<sub>k</sub>.</p>
+
+<h2 id="notation-in-the-code">Notation in the code</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Code</th>
+  <th>Paper</th>
+  <th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>H[k]</code></td>
+  <td>H<sub>k</sub> = ĥ<sub>k</sub>ĥ<sub>k</sub><sup>H</sup>/σ²</td>
+  <td>predicted channel of user k, noise-normalised (so the noise power is 1)</td>
+</tr>
+<tr>
+  <td><code>W[i]</code></td>
+  <td>W<sub>i</sub></td>
+  <td>beam matrix of user i (a CVXPY variable)</td>
+</tr>
+<tr>
+  <td><code>T[k][i]</code></td>
+  <td>tr(H<sub>k</sub>W<sub>i</sub>)</td>
+  <td>power of beam i received by user k</td>
+</tr>
+<tr>
+  <td><code>s[k]</code>, <code>c[k]</code></td>
+  <td>slope and constant of the tangent in (49); X<sub>k</sub> of (50) = s<sub>k</sub>H<sub>k</sub></td>
+  <td>linearisation coefficients</td>
+</tr>
+<tr>
+  <td><code>B</code></td>
+  <td>B<sub>k</sub></td>
+  <td>allowed gain drop inside the ellipse (relative to tr W)</td>
+</tr>
+<tr>
+  <td><code>job</code></td>
+  <td>—</td>
+  <td>everything the function needs, in one dict that can be sent to another process</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="helpers-tr-solve-ok-psd">Helpers: <code>_tr</code>, <code>_solve</code>, <code>_ok</code>, <code>_psd</code></h2>
+
+<table>
+<thead>
+<tr>
+  <th>Helper</th>
+  <th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>_tr(Hk, W)</code></td>
+  <td>tr(H<sub>k</sub>W) written so CVXPY sees a linear, real expression</td>
+</tr>
+<tr>
+  <td><code>_solve(prob, cfg)</code></td>
+  <td>calls SCS with tolerance 1e-4 and warm start; returns the status, or "solver_error"</td>
+</tr>
+<tr>
+  <td><code>_ok(status)</code></td>
+  <td>"optimal" or "optimal_inaccurate" both count as solved (SCS often reports the latter)</td>
+</tr>
+<tr>
+  <td><code>_psd(W)</code></td>
+  <td>makes a solver output exactly Hermitian and clips tiny negative eigenvalues (round-off) to 0</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Watch out.</strong> Without <code>_psd</code>, a warm start can contain eigenvalues like −1e-9 and later fail CVXPY's
+"must be non-negative" check. That was a real bug during development.</p>
+
+<h2 id="linearisation-h-w-list-eq-49"><code>_linearisation(H, W_list)</code>: eq. (49)</h2>
+
+<p><strong>What it does.</strong> For the current point W<sup>(l)</sup>, computes for each user k:</p>
+
+<pre><code>interf_k = sum_{i != k} tr(H_k W_i)
+s_k = log2(e) / (interf_k + 1)                  # slope of log2(x + 1) at interf_k
+c_k = log2(interf_k + 1) - s_k * interf_k       # so that s_k * interf + c_k is the tangent
+</code></pre>
+
+<p>The linearised rate is then log<sub>2</sub>(Σ<sub>i</sub> T<sub>ki</sub> + 1) − s<sub>k</sub>·interference<sub>k</sub> − c<sub>k</sub>.</p>
+
+<h2 id="coverage-constraints-lag-map-cov-w-b-trw-constraint-45h"><code>_coverage_constraints(lag_map, cov, W, B, trW)</code>: constraint (45h)</h2>
+
+<p><strong>What it does.</strong> For every direction o in the coverage set:
+a<sup>H</sup>(o) W a(o) + B tr(W) ≥ a<sup>H</sup>(centre) W a(centre).</p>
+
+<p><strong>How.</strong> It uses the exact lag-sum identity from <a href="../models/antenna.html">antenna.py</a>. A small auxiliary
+variable holds the 121 lag sums of W, and each constraint is a 121-term dot product. The constraint
+set is identical to the direct one, just smaller for the solver.</p>
+
+<h2 id="sca-irm-job-the-main-function-step-by-step"><code>sca_irm(job)</code>: the main function, step by step</h2>
+
+<p><strong>In.</strong> <code>job</code> dict: <code>H</code> (list of K matrices), <code>coverage</code> (per user: lag phasors and steering vectors of
+the grid and of the centre), <code>lag_op</code>, <code>P_max</code>, <code>gamma</code>, <code>B_values</code> (absolute), <code>steer</code> (steering
+vectors toward the predictions), optional <code>W_init</code> (previous slot's matrices), <code>cfg</code> (solver settings).</p>
+
+<p><strong>Out.</strong> <code>{"w": (K, M) beams, "W_sca": ..., "W_irm": ..., "info": diagnostics}</code>.</p>
+
+<h3>1. Starting point (Alg. 1, line 1)</h3>
+
+<p>The previous slot's matrices if the same users are served (warm start), otherwise equal-power steering
+beams: W<sub>k</sub> = (P/K) a<sub>k</sub>a<sub>k</sub><sup>H</sup> / M.</p>
+
+<h3>2. Build problem (51) once</h3>
+
+<pre><code>W     = [cp.Variable((M, M), hermitian=True) for each user]
+s, c  = cp.Parameter(K), cp.Parameter(K)     # change every SCA iteration
+B, G  = cp.Parameter(), cp.Parameter()       # change while searching for the smallest feasible B
+R_k   = log(sum_i T_ki + 1)/log 2 - s_k * interf_k - c_k              # eq. (49)
+maximise sum_k R_k  subject to
+    sum_k tr(W_k) &lt;= P_max            (45a)
+    W_k &gt;&gt; 0                          (45b)  positive semidefinite
+    R_k &gt;= Gamma                      (45d)
+    coverage constraints              (45h)
+</code></pre>
+
+<p><strong>Why parameters?</strong> Building a CVXPY problem is slow, but changing a parameter's value is free. The
+problem is built once and re-solved many times.</p>
+
+<h3>3. SCA loop (Alg. 1, lines 2–5)</h3>
+
+<ul>
+<li><strong>First iteration:</strong> find the smallest feasible B by walking up the ladder 0.02, 0.05, …, 1 × M<sub>t</sub>
+("as small as possible while solvable"). If no B works with Γ = 1, retry with Γ = 0 and set
+<code>info["qos_dropped"] = True</code>.</li>
+<li><strong>Each iteration:</strong> set s, c from the current point, solve, project the result with <code>_psd</code>, then
+measure the relative change ‖W<sup>(l)</sup> − W<sup>(l−1)</sup>‖ / ‖W<sup>(l−1)</sup>‖.</li>
+<li><strong>Stop</strong> when that change is below ε<sub>1</sub> = 2e-2 or after l<sub>max</sub> = 3 iterations. In
+practice it stops after 2.</li>
+</ul>
+
+<p><strong>Watch out.</strong> ε<sub>1</sub> sits above SCS's own noise (about 1e-2). A smaller threshold would never be
+reached, because the solver's answer jitters by that much.</p>
+
+<h3>4. IRM per user (Alg. 1, lines 6–11): <code>_irm_single_user</code></h3>
+
+<ul>
+<li><strong>Skip</strong> the user if its SCA matrix is already rank one (second eigenvalue / trace &lt; ε<sub>2</sub>).
+This is the usual case: <code>info["irm_skipped"]</code>.</li>
+<li><strong>Otherwise</strong> solve (54) up to q<sub>max</sub> = 5 times. The other users' matrices stay fixed, the
+total power of this user stays fixed, and an extra variable r with the constraint
+r·I − V<sup>H</sup>M<sub>c</sub>V ⪰ 0 bounds all non-dominant eigenvalues by r. The objective subtracts
+w<sup>q</sup>·r/tr, so r is pushed toward 0 harder every round.</li>
+<li><strong>Speed trick (exact).</strong> The code optimises Y = U<sup>H</sup>M<sub>c</sub>U, where U is the eigenbasis
+of the previous iterate. Then V<sup>H</sup>M<sub>c</sub>V is just the top-left block of Y, and the
+matrix constraint becomes simple. <code>_coverage_constraints_rotated</code> rewrites (45h) in the same basis.</li>
+</ul>
+
+<p><strong>Watch out: typos fixed here.</strong></p>
+
+<ul>
+<li>The paper's (54) prints "+ w<sup>q</sup> r" in a maximisation, which would <em>reward</em> a large r. We use
+"− w<sup>q</sup> r", which is what the text describes.</li>
+<li>V<sup>T</sup> becomes V<sup>H</sup>, because the matrices are complex.</li>
+</ul>
+
+<h3>5. Extract the beams</h3>
+
+<pre><code>lam, vec = eigh(M_k)
+w_k = sqrt(lam[-1]) * vec[:, -1]          # top eigenvalue, top eigenvector
+info["rank1_ratio"] = lam[-2] / trace     # 0 means exactly rank one
+</code></pre>
+
+<h2 id="the-info-dictionary">The <code>info</code> dictionary</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Key</th>
+  <th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>sca_iters</code>, <code>t_sca</code></td>
+  <td>SCA iterations and seconds</td>
+</tr>
+<tr>
+  <td><code>B</code></td>
+  <td>the B that was used (absolute; divide by M for the multiple of M<sub>t</sub>)</td>
+</tr>
+<tr>
+  <td><code>qos_dropped</code></td>
+  <td>True if Γ had to be dropped to find any feasible solution</td>
+</tr>
+<tr>
+  <td><code>irm_iters</code>, <code>irm_skipped</code>, <code>t_irm</code></td>
+  <td>per user: IRM rounds, whether IRM was skipped; seconds</td>
+</tr>
+<tr>
+  <td><code>rank1_ratio</code></td>
+  <td>per user: λ<sub>2</sub>/tr(W); ≈ 0 means a clean single beam</td>
+</tr>
+<tr>
+  <td><code>failed</code></td>
+  <td>present if no B was feasible even without QoS (the initial beams are kept)</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>python -m isac_uav beam               # 3 users, small ellipses: prints every quantity above (~15 s)
+python -m isac_uav beam --sigma 2     # larger uncertainty: larger B, lower rates
+</code></pre>
+
+<h2 id="tests-and-related-pages">Tests and related pages</h2>
+
+<ul>
+<li><code>test_sca_irm_returns_rank_one_feasible_beams</code> (marked slow): the power budget holds, and the beams
+are rank one.</li>
+<li><a href="../../guide/execution-flow.html#inside-one-sca-irm-job-call">Execution flow</a> shows where this sits in a slot.</li>
+<li><a href="../../guide/assumptions.html">Assumptions</a> explains the B ladder, the thresholds and the typo fixes.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/simulation/experiments.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/simulation/experiments.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/simulation/experiments.py</code></h1>
+<p class="sub">One function per figure of Sec. V, an on-disk cache, and the two entry points that the CLI, the
+notebook and <code>precompute.py</code> share.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. V: the settings of Figs. 3–9</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td><code>simulation/o2d.py</code>, <code>simulation/parallel.py</code>; <code>plotting/figures.py</code> (in <code>plot_experiment</code>)</td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td>the CLI (<code>experiment</code>, <code>figure</code>, <code>track</code>), <code>scripts/precompute.py</code>, the notebook</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/simulation.html">simulation</a> · <a href="../../guide/results.html">results</a> · <a href="../../api/isac_uav/simulation/experiments.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>Each figure of the paper is one experiment: a scenario (users, UAVs, array), a list of schemes to
+compare, and a number of slots and repetitions. Some take hours, so every result is saved to
+<code>results/cache/&lt;name&gt;.pkl</code> the first time and simply loaded afterwards. Drawing a figure never
+recomputes anything.</p>
+
+<h2 id="the-schemes-of-section-v">The schemes of Section V</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Name in code</th>
+  <th>Load</th>
+  <th>Direction planning</th>
+  <th>Used in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>DYNAMIC_NO_DP</code></td>
+  <td>coalition game</td>
+  <td>off</td>
+  <td>Figs. 4, 5</td>
+</tr>
+<tr>
+  <td><code>FIXED_NO_DP</code></td>
+  <td>nearest UAV</td>
+  <td>off</td>
+  <td>Figs. 4, 5</td>
+</tr>
+<tr>
+  <td><code>FEEDBACK_NO_DP</code></td>
+  <td>nearest UAV, feedback benchmark</td>
+  <td>off</td>
+  <td>Figs. 4, 5, 7, 8</td>
+</tr>
+<tr>
+  <td><code>PROPOSED_DP</code></td>
+  <td>coalition game</td>
+  <td>on</td>
+  <td>Figs. 3, 6, 8</td>
+</tr>
+<tr>
+  <td><code>PROPOSED_NO_DP</code></td>
+  <td>coalition game</td>
+  <td>off</td>
+  <td>Fig. 6</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="cache-cached-name-fn-force-false-is-cached-name">Cache: <code>cached(name, fn, force=False)</code>, <code>is_cached(name)</code></h2>
+
+<p><code>cached</code> returns the pickled result if <code>results/cache/name.pkl</code> exists. Otherwise it calls <code>fn()</code>, saves
+the result and returns it. <code>force=True</code> recomputes.</p>
+
+<p><strong>Watch out.</strong> The cache doesn't know if you changed the code or the config. After changing either,
+recompute with <code>force=True</code> (CLI: <code>--force</code>) or delete the file.</p>
+
+<h2 id="single-run-job"><code>single_run(job)</code></h2>
+
+<p>One complete simulation from a dict (<code>cfg</code>, <code>scheme</code>, <code>users</code>, <code>seed</code>, <code>n_slots</code>, and optionally
+<code>keep_all</code>, <code>executor</code>, <code>progress</code>, <code>prior_users</code>). It returns the log, trimmed to the keys the figures
+need unless <code>keep_all</code>. Taking one dict makes it usable with <code>run_many</code>.</p>
+
+<h2 id="one-function-per-figure">One function per figure</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Function</th>
+  <th>Figure</th>
+  <th>Setting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>fig7_scenario(cfg)</code></td>
+  <td>7, 9</td>
+  <td>one static UAV at the origin, one user at (45, 45√3) moving at 30 m/s toward 45°. That user sits at θ = 138°, φ = 60°, as in Fig. 9</td>
+</tr>
+<tr>
+  <td><code>run_fig7_fig9(cfg, n_slots=5)</code></td>
+  <td>7, 9</td>
+  <td>proposed vs feedback-based on that scenario, with beams and predictions recorded</td>
+</tr>
+<tr>
+  <td><code>run_fig3(cfg)</code></td>
+  <td>3</td>
+  <td>16 static users, proposed with DP, 20 slots</td>
+</tr>
+<tr>
+  <td><code>run_fig4_fig5(cfg, user_counts, n_mc, slot=5)</code></td>
+  <td>4, 5</td>
+  <td>for each <code>FIG4_CURVES</code> entry × user count × Monte-Carlo drop: a 5-slot run, keeping the user rates at slot 5. The same drop for every curve</td>
+</tr>
+<tr>
+  <td><code>run_fig6(cfg, n_slots=100)</code></td>
+  <td>6</td>
+  <td>16 moving users, with vs without DP</td>
+</tr>
+<tr>
+  <td><code>run_fig8(cfg, n_slots=10)</code></td>
+  <td>8</td>
+  <td><code>FIG8_CURVES</code>: 8×8, 6×6, 4×4 proposed and 6×6 feedback, same users, run in parallel</td>
+</tr>
+</tbody>
+</table>
+
+<p><code>FIG4_CURVES</code> and <code>FIG8_CURVES</code> are lists of (legend label, scheme, K<sub>max</sub> or array size).</p>
+
+<h2 id="compute-budget-fig4-n-mc-fig5-n-mc-fig6-slots">Compute budget: <code>FIG4_N_MC</code>, <code>FIG5_N_MC</code>, <code>FIG6_SLOTS</code></h2>
+
+<p>The number of Monte-Carlo drops for Figs. 4 and 5, and the length of Fig. 6. They are part of the cache
+file name (e.g. <code>fig4_mc1.pkl</code>), so raising them creates new files instead of overwriting the old ones.</p>
+
+<h2 id="entry-points-run-experiment-name-cfg-workers-force-plot-experiment-name-cfg-cache-name-name">Entry points: <code>run_experiment(name, cfg, workers, force)</code>, <code>plot_experiment(name, cfg)</code>, <code>cache_name(name)</code></h2>
+
+<ul>
+<li><code>run_experiment("fig6", cfg)</code> picks the right function, creates a process pool where useful, and goes
+through the cache.</li>
+<li><code>plot_experiment("fig6", cfg)</code> loads the cache and calls the matching <code>plotting.figures</code> function.
+For Fig. 5 it also pools in the 16-user drop of Fig. 4, which gives more samples.</li>
+<li><code>EXPERIMENTS</code> is the order <code>precompute.py</code> runs them in (Fig. 9 comes with Fig. 7).</li>
+</ul>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>python -m isac_uav experiment fig7       # ~1 min, or instant if cached
+python -m isac_uav figure fig7 fig9      # redraw from cache
+</code></pre>
+
+<pre><code>from isac_uav.config import SimConfig
+from isac_uav.simulation import experiments as X
+r = X.run_experiment("fig7", SimConfig())        # loads the cache
+r["proposed"]["Sigma_rad"][2]                    # covariance used for the beam in slot 2
+</code></pre>
+</main>
+</body>
+</html>

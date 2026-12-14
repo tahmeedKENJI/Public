@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>isac_uav/simulation/o2d.py</title>
+<link rel="stylesheet" href="../../style.css">
+<!-- docs-nav -->
+<link rel="stylesheet" href="../../theme.css">
+<script src="../../nav-data.js"></script>
+<script src="../../sidebar.js"></script>
+<!-- /docs-nav -->
+</head>
+<body>
+<!-- generated from docs/_src/files/simulation/o2d.md by scripts/build_docs.py: edit the Markdown, not this file -->
+<main>
+<h1><code>isac_uav/simulation/o2d.py</code></h1>
+<p class="sub">The heart of the replication: the omnidirectional-to-directional (O2D) protocol, one time slot at a time.
+Every other module is called from here.</p>
+
+<h2 id="at-a-glance">At a glance</h2>
+
+<table>
+<tbody>
+<tr>
+  <td><strong>Paper</strong></td>
+  <td>Sec. II-A (frame structure, Fig. 1), with the whole of Secs. II–IV applied in order</td>
+</tr>
+<tr>
+  <td><strong>Depends on</strong></td>
+  <td>everything in <code>models/</code>, <code>tracking/</code>, <code>optimization/</code>, plus <code>simulation/network.py</code></td>
+</tr>
+<tr>
+  <td><strong>Used by</strong></td>
+  <td><code>simulation/experiments.py</code> (every figure), the CLI (<code>track</code>, <code>slot</code>), the notebook</td>
+</tr>
+<tr>
+  <td><strong>Overview page</strong></td>
+  <td><a href="../../modules/simulation.html">simulation</a> · <a href="../../guide/execution-flow.html">execution flow</a> · <a href="../../api/isac_uav/simulation/o2d.html">API</a></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="the-idea-in-plain-words">The idea in plain words</h2>
+
+<p>Time is cut into <strong>slots</strong> of 10 ms, grouped into <strong>frames</strong> of 10 slots.</p>
+
+<ul>
+<li><strong>Slot 1 of each frame (omni):</strong> the UAVs broadcast without beams. Users get a low rate, but every
+user within range sends back an echo, which is how new users are <strong>found</strong>.</li>
+<li><strong>Slots 2–10 (directional):</strong> each UAV aims beams where it <em>predicts</em> its users are, using the trackers.
+The rate is high, and the echoes of these beams keep the trackers sharp.</li>
+</ul>
+
+<p>The simulator plays this out, for a given <strong>scheme</strong> (which parts of the paper's method are switched on).</p>
+
+<h2 id="scheme"><code>Scheme</code></h2>
+
+<p>A small frozen dataclass:</p>
+
+<table>
+<thead>
+<tr>
+  <th>Field</th>
+  <th>True</th>
+  <th>False</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>dynamic_load</code></td>
+  <td>coalition game in directional slots</td>
+  <td>"fixed load": the nearest-UAV rule every slot</td>
+</tr>
+<tr>
+  <td><code>direction_planning</code></td>
+  <td>mobile UAVs fly to Fermat points</td>
+  <td>mobile UAVs hover</td>
+</tr>
+<tr>
+  <td><code>feedback_based</code></td>
+  <td>the benchmark of [27]: sensing SNR × 0.1, rate × 0.9</td>
+  <td>the proposed ISAC scheme</td>
+</tr>
+</tbody>
+</table>
+
+<p>Ready-made: <code>PROPOSED</code>, <code>FIXED_LOAD</code>, <code>FEEDBACK</code> (and five more in <code>experiments.py</code>).</p>
+
+<h2 id="make-users-cfg-rng-n-users-none-static-false"><code>make_users(cfg, rng, n_users=None, static=False)</code></h2>
+
+<p>Places users uniformly in the 240 m × 240 m square at ground level, each with a speed uniform in 5–30 m/s
+(0 if <code>static</code>) and a uniform random heading. Returns a dict <code>{"pos": (K, 3), "speed": (K,), "heading": (K,)}</code>.
+The same <code>rng</code> seed gives the same users, which is how different schemes are compared on the same drop.</p>
+
+<h2 id="solver-settings-cfg"><code>solver_settings(cfg)</code></h2>
+
+<p>Copies the solver-related config values into a plain dict for the <code>sca_irm</code> job. A plain dict travels
+cheaply to worker processes.</p>
+
+<h2 id="simulator-cfg-scheme-users-seed-0-executor-none-record-beams-false-prior-users-none"><code>Simulator(cfg, scheme, users, seed=0, executor=None, record_beams=False, prior_users=None)</code></h2>
+
+<table>
+<thead>
+<tr>
+  <th>Argument</th>
+  <th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>executor</code></td>
+  <td>a process pool: if given, the UAVs' beam problems are solved in parallel</td>
+</tr>
+<tr>
+  <td><code>record_beams</code></td>
+  <td>also store the beams and predictions in the log (Figs. 7, 9)</td>
+</tr>
+<tr>
+  <td><code>prior_users</code></td>
+  <td>which users have vague prior information in slot 1 (default: a random half)</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>State.</strong> <code>trackers</code> (one <code>UserTracker</code> or None per user), <code>assign</code> (the load), <code>prev_beams</code> (for warm
+starts), the users' true <code>user_pos</code> / <code>user_speed</code> / <code>user_heading</code>, <code>net</code>, <code>log</code>.</p>
+
+<h2 id="step-one-slot-in-six-blocks"><code>step()</code>: one slot, in six blocks</h2>
+
+<p>Read this method with the paper's Fig. 1 open. The comments in the code mark the same blocks.</p>
+
+<h3>0. Slot 1 only: <code>_initial_vague_info</code></h3>
+
+<p>Half the users (<code>prior_info_fraction</code>, <code>[ASSUMED]</code>) get one omni measurement from their nearest static
+UAV before the first slot ("vague sensing data" in Sec. II-A).</p>
+
+<h3>1. Predict</h3>
+
+<p>Every detected user's tracker predicts its direction, distance, position and 2×2 angular covariance for
+this slot (<code>tracker.prediction</code>).</p>
+
+<h3>2. Load</h3>
+
+<ul>
+<li>Omni slot, or a fixed-load scheme: <code>initial_preference</code> on the <em>predicted</em> positions.</li>
+<li>Directional slot with dynamic load: start from the current load, unassign users who are no longer
+detected or whose UAV is inactive, then run <code>coalition_game</code>.</li>
+<li>Then <strong>handover</strong>: each loaded user's tracker is moved to its serving UAV's coordinates, and its
+prediction is recomputed.</li>
+</ul>
+
+<h3>3. Transmit</h3>
+
+<ul>
+<li><strong>Omni:</strong> rate from eq. (8) for each loaded user (true distance).</li>
+<li><strong>Directional:</strong> for each UAV with users, <code>_beam_job</code> builds a job from the <strong>predictions</strong>: channel
+(43) and coverage set from the ellipse. <code>sca_irm</code> then runs for all UAVs (in parallel if there is an
+executor). The rate is then computed with the <strong>true</strong> channels (eqs. 4, 9, 10).</li>
+<li>The feedback-based scheme multiplies the rates by 0.9.</li>
+</ul>
+
+<h3>4. Sense: <code>_sense(k, u, slot, beams, omni)</code></h3>
+
+<p>Every loaded user is sensed by its UAV. Every other user is sensed by its nearest active UAV, in omni
+slots, or in directional slots if already detected (through the side lobes of that UAV's beams). For each:</p>
+
+<pre><code>echo SNR0 (omni, or eq. 15 with that UAV's beams)  [x 0.1 for the feedback benchmark]
+SNR1 with the receive beam steered at the prediction (eq. 17)
+R = measurement_covariance(...)                    (eqs. 19-24)
+m = true measurement + noise ~ N(0, R)             (eqs. 13-14)
+tracker.update(m, R)                               (eqs. 25-34)
+</code></pre>
+
+<p>A user too weak to be heard (SNR0 &lt; 1e-9) is skipped.</p>
+
+<h3>5. Record</h3>
+
+<p>A dict appended to <code>self.log</code> (and returned):</p>
+
+<table>
+<thead>
+<tr>
+  <th>Key</th>
+  <th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>slot</code>, <code>omni</code></td>
+  <td>slot number; whether it was an omni slot</td>
+</tr>
+<tr>
+  <td><code>total_rate</code>, <code>uav_rate</code> (U,), <code>user_rate</code> (K,)</td>
+  <td>rates in bps/Hz</td>
+</tr>
+<tr>
+  <td><code>assign</code> (K,)</td>
+  <td>the load used in this slot</td>
+</tr>
+<tr>
+  <td><code>uav_pos</code>, <code>user_pos</code>, <code>est_pos</code></td>
+  <td>true UAV and user positions; estimated user positions (NaN if undetected)</td>
+</tr>
+<tr>
+  <td><code>Sigma_rad</code></td>
+  <td>{user: 2×2 covariance used for its beam}</td>
+</tr>
+<tr>
+  <td><code>B</code>, <code>qos_dropped</code></td>
+  <td>per UAV: the B<sub>k</sub> used, and whether QoS was dropped</td>
+</tr>
+<tr>
+  <td><code>beams</code>, <code>preds</code></td>
+  <td>only with <code>record_beams=True</code></td>
+</tr>
+</tbody>
+</table>
+
+<h3>6. Move</h3>
+
+<p>Mobile UAVs (direction-planning schemes) take one <code>step_toward</code> their <code>plan_targets</code> target, computed
+from the trackers' next-slot predictions. Then <code>_move_users</code> moves each user in a straight line, and
+adds a little random change to speed and heading (the evolution noise).</p>
+
+<h2 id="run-n-slots-progress-none"><code>run(n_slots, progress=None)</code></h2>
+
+<p>Calls <code>step()</code> n times and returns the log. <code>progress(entry)</code> is called after each slot (the experiments
+use it to print a live status line).</p>
+
+<h2 id="watch-out">Watch out</h2>
+
+<ul>
+<li><strong>Predicted versus true.</strong> The optimisers only ever see predictions (<code>preds</code>); the rates are scored with
+<code>_true_relative</code>. Confusing the two would make sensing look irrelevant.</li>
+<li><strong>Warm starts.</strong> A UAV reuses its previous beam matrices only if it serves exactly the same users.</li>
+<li><strong>Run time.</strong> A directional slot of the full network takes 0.5–2 minutes on 4 cores: almost all of it
+is spent in <code>sca_irm</code>.</li>
+</ul>
+
+<h2 id="try-it">Try it</h2>
+
+<pre><code>python -m isac_uav slot --slots 2 --users 4          # about a minute
+</code></pre>
+
+<pre><code>from isac_uav.config import SimConfig
+from isac_uav.simulation.o2d import Simulator, PROPOSED, make_users
+import numpy as np
+cfg = SimConfig()
+sim = Simulator(cfg, PROPOSED, make_users(cfg, np.random.default_rng(0), 4), record_beams=True)
+e1 = sim.step()            # omni slot (instant)
+e2 = sim.step()            # first directional slot (solves the beams)
+e2["assign"], e2["user_rate"], e2["B"]
+</code></pre>
+
+<h2 id="related-pages">Related pages</h2>
+
+<p><a href="../../guide/execution-flow.html">Execution flow</a> draws this method as a diagram;
+<a href="../../guide/assumptions.html#3-interpretations-of-the-protocol">assumptions</a> lists the protocol
+details we had to interpret.</p>
+</main>
+</body>
+</html>
