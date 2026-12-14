@@ -15,7 +15,7 @@
 <h2>1. Setting up the Python environment</h2>
 <p>Requirements: Python 3.13 (the version everything was developed and tested with; the pinned package versions may not install on much older Pythons), on Linux, macOS or WSL. Everything else is pip-installable.</p>
 <h3>One command</h3>
-<pre><code>cd isac_multi_uav
+<pre><code>cd &lt;repository root&gt;    # the folder with README.md
 bash scripts/setup_env.sh</code></pre>
 <p>This does the following:</p>
 <ul>
@@ -34,7 +34,7 @@ python -m ipykernel install --user --name isac-uav   # optional, for Jupyter
 python -m isac_uav env                                # check versions
 python -m isac_uav test                               # 13 tests, ~5 s (-m "not slow": ~1 s)</code></pre>
 <p>Activate the environment (<code>source .venv/bin/activate</code>) in every new shell before using the commands below.
-Run them from the <code>isac_multi_uav/</code> folder.</p>
+Run them from the repository root (the folder with README.md).</p>
 
 <h2>2. The granular sequence</h2>
 <p>Run these in order. Each one isolates one part of the paper, prints its intermediate results with equation numbers,

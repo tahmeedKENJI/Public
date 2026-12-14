@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Create a virtual environment, install the pinned dependencies, register a Jupyter kernel,
-# and run the fast tests. Run from isac_multi_uav/:   bash scripts/setup_env.sh
+# and run the fast tests. Run from the repository root:   bash scripts/setup_env.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY="${PYTHON:-python3}"

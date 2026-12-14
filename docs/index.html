@@ -67,7 +67,7 @@ code itself. Read top-down and stop at the depth you need.</div>
 <code>python -m isac_uav docs</code>, so it always matches the code.</p>
 
 <h2>Thirty-second quick start</h2>
-<pre><code>cd isac_multi_uav
+<pre><code>cd &lt;repository root&gt;    # the folder with README.md
 bash scripts/setup_env.sh          # venv + requirements + tests
 source .venv/bin/activate
 python -m isac_uav steering        # eq. (6), instant
@@ -76,7 +76,7 @@ python -m isac_uav figure fig7     # redraw a figure from the cache
 jupyter notebook replication.ipynb # everything, top to bottom</code></pre>
 
 <h2>Where things are</h2>
-<pre><code>isac_multi_uav/
+<pre><code>&lt;repository root&gt;/
 ├── replication.ipynb    entry point for people: runs every experiment, shows every figure
 ├── isac_uav/            the paper as a Python package (entry point for the shell: python -m isac_uav)
 ├── scripts/             setup_env.sh, precompute.py (long runs), build_notebook.py

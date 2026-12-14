@@ -1,5 +1,5 @@
 """
-Fast checks of the building blocks (run: `python -m pytest tests` from isac_multi_uav/).
+Fast checks of the building blocks (run: `python -m pytest tests` from the repository root).
 Each test pins one claim the code makes about an equation of the paper.
 """
 import os

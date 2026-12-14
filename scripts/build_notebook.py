@@ -1,4 +1,4 @@
-"""Regenerates replication.ipynb (run from isac_multi_uav/: python scripts/build_notebook.py)."""
+"""Regenerates replication.ipynb (run from the repository root: python scripts/build_notebook.py)."""
 import os
 
 import nbformat as nbf

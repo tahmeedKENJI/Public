@@ -9,7 +9,7 @@ built from the equations and the text of the paper.
 ## Layout
 
 ```
-isac_multi_uav/
+<repository root>/
 ├── replication.ipynb          <- START HERE: runs every experiment and shows the figures
 ├── docs/index.html            <- documentation (HTML, hierarchical)
 ├── requirements.txt           pinned dependencies
@@ -59,7 +59,7 @@ Open **`docs/index.html`** in a browser. It is a hierarchy of HTML pages:
 ## Setting up
 
 ```bash
-cd isac_multi_uav
+cd <repository root>   # where this README is
 ```
 
 ```bash

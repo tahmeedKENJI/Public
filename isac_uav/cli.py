@@ -328,7 +328,7 @@ def cmd_docs(args):
                     p = os.path.join(dirpath, f)
                     s = open(p, encoding="utf-8").read()
                     if ROOT in s:
-                        open(p, "w", encoding="utf-8").write(s.replace(ROOT, "&lt;isac_multi_uav&gt;"))
+                        open(p, "w", encoding="utf-8").write(s.replace(ROOT, "&lt;repository root&gt;"))
         print(f"API reference written to {os.path.relpath(out, os.getcwd())}/ ; open docs/index.html")
     sys.exit(rc)
 
