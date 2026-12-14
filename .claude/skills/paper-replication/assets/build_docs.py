@@ -1,17 +1,18 @@
 """
-Build the navigation of the hand-written HTML docs.
+Build the navigation of the HTML docs.
 
     python scripts/build_docs.py [DOCS_DIR]     (default: <repo>/docs; also run by: python -m isac_uav docs)
 
-What it does, for every page listed in docs/_nav.json:
+For every hand-written page listed in docs/_nav.json it
   1. gives every <h2> an id (a slug of its text) so sections can be linked to,
-  2. makes sure the page loads docs/nav-data.js and docs/sidebar.js,
-  3. collects the page title and its <h2> sections.
-It then writes docs/nav-data.js: the tree the sidebar draws (group -> page -> section).
-The API group lists the pdoc pages found in api_dir.
+  2. puts theme.css, nav-data.js and sidebar.js into <head> (between <!-- docs-nav --> markers),
+  3. records the page title and its <h2> sections.
+For the pdoc API pages (the "api" group) it injects the same files, so they get the same sidebar,
+theme and fonts, and records each module's top-level members.
+It then writes docs/nav-data.js: the tree the sidebar draws.
 
-The script is idempotent: running it twice changes nothing. Pages are plain HTML;
-to add one, write it, list it in docs/_nav.json, and rerun.
+Tree nodes look like {"label", "file", "id"?, "children"?}; a node with an "id" is a section anchor.
+The script is idempotent. To add a page: write it, list it in docs/_nav.json, rerun.
 """
 import html
 import json
@@ -21,11 +22,11 @@ import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 DOCS = os.path.join(ROOT, "docs")
-if __name__ == "__main__" and len(sys.argv) > 1:
-    DOCS = os.path.abspath(sys.argv[1])
 
 H2 = re.compile(r"<h2([^>]*)>(.*?)</h2>", re.S)
 TAG = re.compile(r"<[^>]+>")
+BLOCK = re.compile(r"<!-- docs-nav -->.*?<!-- /docs-nav -->\n?", re.S)
+OLD_SCRIPTS = re.compile(r'<script src="[^"]*(?:nav-data|sidebar)\.js"></script>\n?')
 
 
 def text_of(fragment):
@@ -41,13 +42,29 @@ def slug(text, used):
     return s
 
 
+def inject(src, rel, pdoc=False):
+    """(Re)write the block of shared files in <head>."""
+    up = "../" * rel.count("/")
+    src = OLD_SCRIPTS.sub("", BLOCK.sub("", src))
+    block = ("<!-- docs-nav -->\n"
+             f'<link rel="stylesheet" href="{up}theme.css">\n'
+             f'<script src="{up}nav-data.js"></script>\n'
+             f'<script src="{up}sidebar.js"{" data-pdoc" if pdoc else ""}></script>\n'
+             "<!-- /docs-nav -->\n")
+    return src.replace("</head>", block + "</head>", 1)
+
+
+def save_if_changed(path, old, new):
+    if new != old:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(new)
+
+
 def process_page(rel):
+    """Hand-written page -> (title, [section anchors])."""
     path = os.path.join(DOCS, rel)
     src = open(path, encoding="utf-8").read()
-    out = src
-    # 0. the old top ribbon is replaced by the sidebar
-    out = re.sub(r'<header class="top">.*?</header>\n?', "", out, flags=re.S)
-    # 1. ids on every <h2>
+    out = re.sub(r'<header class="top">.*?</header>\n?', "", src, flags=re.S)   # old top ribbon
     used, sections = set(), []
 
     def add_id(m):
@@ -55,50 +72,70 @@ def process_page(rel):
         found = re.search(r'id="([^"]+)"', attrs)
         sid = found.group(1) if found else slug(text_of(inner), used)
         used.add(sid)
-        sections.append({"id": sid, "title": text_of(inner)})
+        sections.append({"label": text_of(inner), "file": rel, "id": sid})
         return m.group(0) if found else f'<h2 id="{sid}"{attrs}>{inner}</h2>'
 
-    out = H2.sub(add_id, out)
-    # 2. scripts in <head>
-    up = "../" * rel.count("/")
-    if "sidebar.js" not in out:
-        tags = (f'<script src="{up}nav-data.js"></script>\n'
-                f'<script src="{up}sidebar.js"></script>\n')
-        out = out.replace("</head>", tags + "</head>", 1)
-    if out != src:
-        open(path, "w", encoding="utf-8").write(out)
+    out = inject(H2.sub(add_id, out), rel)
+    save_if_changed(path, src, out)
     title = re.search(r"<title>(.*?)</title>", out, re.S)
-    return text_of(title.group(1)) if title else rel, sections
+    return (text_of(title.group(1)) if title else rel), sections
 
 
-def api_pages(api_dir):
-    d = os.path.join(DOCS, api_dir)
+def process_api_page(rel):
+    """pdoc page -> its top-level members (classes, functions, constants) as anchors."""
+    path = os.path.join(DOCS, rel)
+    src = open(path, encoding="utf-8").read()
+    if 'http-equiv="refresh"' in src:          # pdoc's redirect stub
+        return []
+    save_if_changed(path, src, inject(src, rel, pdoc=True))
+    ids = re.findall(r'<section id="([^"]+)"', src)
+    return [{"label": i, "file": rel, "id": i} for i in ids if "." not in i]
+
+
+def api_children(rel_dir):
+    """Modules and sub-packages found in docs/<rel_dir>/, recursively."""
+    d = os.path.join(DOCS, rel_dir)
     if not os.path.isdir(d):
         return []
-    return [{"file": f"{api_dir}/{f}", "label": f[:-5], "sections": []}
-            for f in sorted(os.listdir(d)) if f.endswith(".html")]
+    nodes = []
+    for f in sorted(os.listdir(d)):
+        if not f.endswith(".html"):
+            continue
+        rel, name = f"{rel_dir}/{f}", f[:-5]
+        kids = api_children(f"{rel_dir}/{name}") + process_api_page(rel)
+        nodes.append({"label": name, "file": rel, "children": kids})
+    return nodes
 
 
 def build():
     cfg = json.load(open(os.path.join(DOCS, "_nav.json"), encoding="utf-8"))
-    groups = []
+    tree, n_pages = [], 0
     for g in cfg["groups"]:
         if "api_index" in g:
-            groups.append({"title": g["title"], "file": g["api_index"], "pages": api_pages(g["api_dir"])})
+            if not os.path.exists(os.path.join(DOCS, g["api_index"])):
+                continue                       # API reference not generated yet
+            process_api_page(g["api_index"])
+            kids = api_children(g["api_dir"])
+            tree.append({"label": g["title"], "children": [
+                {"label": os.path.basename(g["api_dir"]), "file": g["api_index"], "children": kids}]})
+            for d, _, files in os.walk(os.path.join(DOCS, os.path.dirname(g["api_index"]))):
+                n_pages += sum(f.endswith(".html") for f in files)
             continue
         pages = []
         for p in g["pages"]:
             p = {"file": p} if isinstance(p, str) else dict(p)
             title, sections = process_page(p["file"])
-            pages.append({"file": p["file"], "label": p.get("label", title), "sections": sections})
-        groups.append({"title": g["title"], "pages": pages})
-    data = {"title": cfg["title"], "groups": groups}
+            pages.append({"label": p.get("label", title), "file": p["file"], "children": sections})
+            n_pages += 1
+        tree.append({"label": g["title"], "children": pages})
+    data = {"title": cfg["title"], "home": cfg.get("home", "index.html"), "tree": tree}
     with open(os.path.join(DOCS, "nav-data.js"), "w", encoding="utf-8") as f:
         f.write("// Generated by scripts/build_docs.py from docs/_nav.json. Do not edit by hand.\n")
         f.write("window.DOCS_NAV = " + json.dumps(data, indent=1, ensure_ascii=False) + ";\n")
-    n = sum(len(g["pages"]) for g in groups)
-    print(f"docs navigation: {len(groups)} groups, {n} pages -> docs/nav-data.js")
+    print(f"docs navigation: {len(tree)} groups, {n_pages} pages -> {os.path.relpath(os.path.join(DOCS, 'nav-data.js'))}")
 
 
 if __name__ == "__main__":
-    sys.exit(build())
+    if len(sys.argv) > 1:
+        DOCS = os.path.abspath(sys.argv[1])
+    build()

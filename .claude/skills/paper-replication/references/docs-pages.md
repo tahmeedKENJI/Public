@@ -57,4 +57,7 @@ generation. List the API group in `_nav.json` with `api_index` and `api_dir`.
 ## Checks before committing docs
 * Every `href`/`src` resolves and every `#anchor` exists (write a tiny checker).
 * Every claim with a number was checked against code or logs.
+* Every page, API pages included, has the sidebar, the Home link and real content (no empty
+  sub-package pages).
+* A link opened in a fresh browser context keeps the chosen look.
 * One screenshot per theme (Playwright), no console errors, and the phone width opens the panel.

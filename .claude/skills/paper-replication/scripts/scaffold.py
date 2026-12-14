@@ -10,7 +10,7 @@ Creates (inside TARGET):
     tests/               one example test + pytest.ini (slow marker)
     scripts/             build_docs.py, setup_env.sh, build_notebook.py
     results/             cache/ figures/ logs/
-    docs/                style.css, sidebar.js, _nav.json, index + guide pages + one page per layer
+    docs/                theme.css, style.css, sidebar.js, _nav.json, index + guide pages + one page per layer
     requirements.txt, .gitignore, README.md
 and builds the docs navigation once.
 """
@@ -117,7 +117,7 @@ def test_config_is_frozen_and_copyable():
           f"`python scripts/build_notebook.py`).\n", created)
 
     # ---------------------------------------------------------------- docs
-    for f in ("style.css", "sidebar.js"):
+    for f in ("theme.css", "style.css", "sidebar.js"):
         write(J("docs", f), open(os.path.join(ASSETS, "docs", f), encoding="utf-8").read(), created)
     write(J("docs", "index.html"), page(a.title, "A replication written from the paper's text alone.", ""), created)
     for slug, title, sub in GUIDES:

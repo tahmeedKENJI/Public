@@ -1,0 +1,97 @@
+/* Themes, fonts, text size and the sidebar. Loaded by EVERY docs page, including the
+   pdoc-generated API pages, so the look and the navigation are the same everywhere.
+   sidebar.js sets on <html>:  data-palette (light|dark|sepia), data-font, data-size.
+   Variables are prefixed --d- so they never collide with pdoc's own (--text, --accent, ...). */
+
+/* ------------------------------------------------------------------ palettes */
+:root, [data-palette="light"] {
+  --d-ink: #1f2328; --d-muted: #59636e; --d-line: #d8dee4; --d-bg: #ffffff; --d-panel: #f6f8fa; --d-side: #f6f8fa;
+  --d-accent: #2a5db0; --d-code: #f1f3f5; --d-warn: #fff8e6; --d-warn-line: #d4a72c; --d-ok: #e9f7ef; --d-ok-line: #3c9d63;
+  --d-active: #dde7f7; color-scheme: light;
+}
+[data-palette="dark"] {
+  --d-ink: #e6edf3; --d-muted: #9ba7b4; --d-line: #30363d; --d-bg: #0d1117; --d-panel: #161b22; --d-side: #11161d;
+  --d-accent: #79a8ff; --d-code: #1c2128; --d-warn: #2b2410; --d-warn-line: #b08a28; --d-ok: #102a1b; --d-ok-line: #3c9d63;
+  --d-active: #1f2d44; color-scheme: dark;
+}
+[data-palette="sepia"] {
+  --d-ink: #3b3024; --d-muted: #7a6a58; --d-line: #e0d4bf; --d-bg: #fbf4e6; --d-panel: #f3e9d6; --d-side: #f1e6d0;
+  --d-accent: #8a4b14; --d-code: #efe3cc; --d-warn: #f8ead0; --d-warn-line: #c08a2c; --d-ok: #e8efd9; --d-ok-line: #6b8f3a;
+  --d-active: #e7d6b6; color-scheme: light;
+}
+
+/* ------------------------------------------------------------------ fonts and sizes */
+:root, [data-font="sans"] { --d-font: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+[data-font="serif"]    { --d-font: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, "Times New Roman", serif; }
+[data-font="readable"] { --d-font: "Atkinson Hyperlegible", Verdana, Tahoma, "DejaVu Sans", sans-serif; }
+[data-font="mono"]     { --d-font: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace; }
+:root, [data-size="m"] { --d-fs: 16px; }
+[data-size="s"] { --d-fs: 14.5px; }
+[data-size="l"] { --d-fs: 18px; }
+
+html { font-size: var(--d-fs); scroll-padding-top: 1rem; }
+html body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: var(--d-font); }
+
+/* ------------------------------------------------------------------ sidebar */
+body.has-side { display: grid; grid-template-columns: 19rem minmax(0, 1fr); }
+nav.side { position: sticky; top: 0; height: 100vh; width: auto; overflow-y: auto; background: var(--d-side);
+           border-right: 1px solid var(--d-line); padding: 1rem .9rem 3rem; font-size: .9rem; line-height: 1.4;
+           font-family: var(--d-font); }
+nav.side a { color: var(--d-accent); text-decoration: none; }
+nav.side a:hover { text-decoration: underline; }
+.side-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .6rem; }
+.side-title { font-weight: 700; font-size: 1rem; }
+nav.side .side-title { color: var(--d-ink); }
+.side-home { font-size: .8rem; white-space: nowrap; }
+details.appearance { border: 1px solid var(--d-line); border-radius: 6px; margin-bottom: .8rem; background: var(--d-bg); }
+details.appearance > summary { cursor: pointer; padding: .35rem .6rem; font-weight: 600; color: var(--d-muted); font-size: .85rem; }
+details.appearance[open] > summary { border-bottom: 1px solid var(--d-line); }
+.prefs { display: grid; gap: .35rem; padding: .5rem .6rem .6rem; }
+.prefs label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--d-muted); font-size: .82rem; }
+.prefs select { font: inherit; color: var(--d-ink); background: var(--d-bg); border: 1px solid var(--d-line); border-radius: 4px; padding: .1rem .3rem; width: 10.5rem; }
+nav.side ul { list-style: none; margin: 0; padding: 0 0 0 .8rem; }
+nav.side li { margin: .1rem 0; }
+nav.side summary { cursor: pointer; padding: .15rem .3rem; border-radius: 4px; }
+nav.side summary::marker { color: var(--d-muted); }
+nav.side .tree > details > summary { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: .78rem; color: var(--d-muted); margin-top: .6rem; }
+nav.side .tree > details > summary a { color: var(--d-muted); }
+nav.side li.leaf { padding-left: 1.1rem; }
+nav.side ul.anchors { border-left: 1px solid var(--d-line); margin-left: .45rem; padding-left: .7rem; }
+nav.side ul.anchors a { color: var(--d-muted); display: block; padding: .1rem .3rem; border-radius: 4px; }
+nav.side a[aria-current="page"] { font-weight: 700; }
+nav.side ul.anchors a.active, nav.side ul.anchors a:hover { color: var(--d-ink); background: var(--d-active); text-decoration: none; }
+.side-toggle { display: none; }
+
+@media (max-width: 860px) {
+  body.has-side { display: block; }
+  nav.side { position: fixed; z-index: 1000; left: 0; top: 0; width: min(19rem, 85vw); transform: translateX(-105%);
+             transition: transform .2s; box-shadow: 0 0 20px rgba(0,0,0,.25); }
+  body.side-open nav.side { transform: none; }
+  .side-toggle { display: block; position: fixed; z-index: 1001; right: .8rem; top: .8rem; font: inherit; font-size: .85rem;
+                 background: var(--d-panel); color: var(--d-ink); border: 1px solid var(--d-line); border-radius: 6px; padding: .3rem .6rem; }
+}
+@media print { nav.side, .side-toggle { display: none; } body.has-side { display: block; } }
+
+/* ------------------------------------------------------------------ pdoc API pages */
+/* our sidebar replaces pdoc's (its module and member lists are in our tree) */
+html.pdoc-page nav.pdoc { display: none; }
+html.pdoc-page main.pdoc { padding: 1.5rem 2rem 4rem; width: auto; max-width: 62rem; margin: 0 auto; }
+html.pdoc-page { --pdoc-background: var(--d-bg); }
+html.pdoc-page .pdoc {
+  --text: var(--d-ink); --muted: var(--d-muted); --link: var(--d-accent); --link-hover: var(--d-accent);
+  --code: var(--d-code); --active: var(--d-active); --accent: var(--d-panel); --accent2: var(--d-line);
+  --nav-hover: var(--d-active); font-family: var(--d-font);
+}
+html.pdoc-page .pdoc pre, html.pdoc-page .pdoc code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+html.pdoc-page[data-mode="dark"] .pdoc { --name: #79c0ff; --def: #7ee787; --annotation: #a5d6a7; }
+/* syntax colours readable on dark backgrounds */
+html[data-mode="dark"] .pdoc .pdoc-code .k, html[data-mode="dark"] .pdoc .pdoc-code .kn, html[data-mode="dark"] .pdoc .pdoc-code .kc,
+html[data-mode="dark"] .pdoc .pdoc-code .ow { color: #ff7b72; }
+html[data-mode="dark"] .pdoc .pdoc-code .s, html[data-mode="dark"] .pdoc .pdoc-code .s1, html[data-mode="dark"] .pdoc .pdoc-code .s2,
+html[data-mode="dark"] .pdoc .pdoc-code .sa, html[data-mode="dark"] .pdoc .pdoc-code .sd, html[data-mode="dark"] .pdoc .pdoc-code .si { color: #a5d6ff; }
+html[data-mode="dark"] .pdoc .pdoc-code .c, html[data-mode="dark"] .pdoc .pdoc-code .c1, html[data-mode="dark"] .pdoc .pdoc-code .cm { color: #8b949e; }
+html[data-mode="dark"] .pdoc .pdoc-code .nf, html[data-mode="dark"] .pdoc .pdoc-code .nc, html[data-mode="dark"] .pdoc .pdoc-code .fm { color: #d2a8ff; }
+html[data-mode="dark"] .pdoc .pdoc-code .mi, html[data-mode="dark"] .pdoc .pdoc-code .mf, html[data-mode="dark"] .pdoc .pdoc-code .m { color: #79c0ff; }
+html[data-mode="dark"] .pdoc .pdoc-code .nb, html[data-mode="dark"] .pdoc .pdoc-code .bp { color: #ffa657; }
+html[data-mode="dark"] .pdoc .pdoc-code .nd { color: #d2a8ff; }
+html.pdoc-page #navtoggle, html.pdoc-page #togglestate { display: none; }
