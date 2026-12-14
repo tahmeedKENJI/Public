@@ -104,7 +104,9 @@ The scaffold copies `assets/docs/` into place:
   puts theme/font/size under an "Appearance" dropdown, and highlights the section being read.
   The look must follow the reader to every page, new tab and bookmark, also from `file://` where
   browsers often keep storage per file. So it travels in every internal link (`?look=theme.font.size`)
-  as well as in localStorage. Only branches the reader opens are remembered.
+  as well as in localStorage. The panel's state (shown or hidden, which branches are open, its scroll
+  position) travels the same way (`?nav=...`), so it looks the same on every page; the new page's branch
+  is opened in addition. The panel can be hidden with « or the `\` key and brought back with ☰.
 * `_nav.json` lists the pages.
 * `page_template.html` is the starting point for new pages.
 

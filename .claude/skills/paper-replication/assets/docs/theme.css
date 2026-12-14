@@ -61,12 +61,26 @@ nav.side ul.anchors a { color: var(--d-muted); display: block; padding: .1rem .3
 nav.side a[aria-current="page"] { font-weight: 700; }
 nav.side ul.anchors a.active, nav.side ul.anchors a:hover { color: var(--d-ink); background: var(--d-active); text-decoration: none; }
 .side-toggle { display: none; }
+.side-actions { display: inline-flex; align-items: center; gap: .4rem; }
+.side-hide, .side-show { font: inherit; cursor: pointer; color: var(--d-muted); background: var(--d-bg);
+                         border: 1px solid var(--d-line); border-radius: 5px; line-height: 1; padding: .2rem .45rem; }
+.side-hide:hover, .side-show:hover { color: var(--d-ink); border-color: var(--d-muted); }
+.side-show { display: none; position: fixed; z-index: 1001; left: .7rem; top: .7rem; font-size: 1rem;
+             background: var(--d-panel); box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+/* hidden panel (wide screens): content takes the full width, a small button brings the panel back */
+@media (min-width: 861px) {
+  [data-side="hidden"] body.has-side { display: block; }
+  [data-side="hidden"] nav.side { display: none; }
+  [data-side="hidden"] .side-show { display: block; }
+  [data-side="hidden"] body.has-side main { padding-top: 3rem; }
+}
 
 @media (max-width: 860px) {
   body.has-side { display: block; }
   nav.side { position: fixed; z-index: 1000; left: 0; top: 0; width: min(19rem, 85vw); transform: translateX(-105%);
              transition: transform .2s; box-shadow: 0 0 20px rgba(0,0,0,.25); }
   body.side-open nav.side { transform: none; }
+  .side-hide { display: none; }
   .side-toggle { display: block; position: fixed; z-index: 1001; right: .8rem; top: .8rem; font: inherit; font-size: .85rem;
                  background: var(--d-panel); color: var(--d-ink); border: 1px solid var(--d-line); border-radius: 6px; padding: .3rem .6rem; }
 }
