@@ -16,7 +16,7 @@ from isac_uav.simulation.parallel import make_pool
 
 # Monte-Carlo / horizon sizes used for the committed figures (paper values in comments)
 FIG4_N_MC = 1          # paper: not stated
-FIG5_N_MC = 6          # paper: 200 (Fig. 5 also reuses the 16-user drop of Fig. 4)
+FIG5_N_MC = 4          # paper: 200 (Fig. 5 also reuses the 16-user drop of Fig. 4)
 FIG6_SLOTS = 100       # paper: 100
 
 WORKERS = int(os.environ.get("PRECOMPUTE_WORKERS", "0")) or None   # default: all cores

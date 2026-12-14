@@ -143,6 +143,38 @@ The paper does not report run times. Here, one directional slot of the 6-UAV net
 takes 0.5-2 min on 4 cores; 8×8 arrays are about 4× slower. Monte-Carlo counts are therefore reduced:
 see `scripts/precompute.py` and the "Results" section for the values used for the committed figures.
 
-## Results
+## Results: paper vs replication
 
-See the bottom of this file (filled in after the experiments finished).
+Figures are in `results/figures/`. "Matches" means the qualitative claim of the paper holds and the
+numbers are in the same range; a replication from the text alone should not be expected to land on
+the authors' exact curves.
+
+| Figure | Paper says | Replication | Verdict |
+|---|---|---|---|
+| Fig. 7(a) | 99 % ellipse ≈ 0.1 rad after slot 1, shrinks; within 1° by n = 4 | 0.116 → 0.032 → 0.017 → 0.013 rad (0.77°) | matches (slot 1 calibrated via N_sam; slots 2-4 are predictions) |
+| Fig. 7(b) | ellipse grows with confidence level | 90 % < 95 % < 99 % | matches (follows from chi-square) |
+| Fig. 7(c) | feedback-based ellipses ≈ 9× larger | axes ≈ 3.2× larger, area ≈ 10× | matches |
+| Fig. 9 | slot-1 beam wide (−9.77 dB at user), slot-3 beam sharp (−0.13 dB) | −3.8 dB vs −0.01 dB | matches qualitatively; the widening is weaker, and it depends on the unspecified B_k |
+| Fig. 8 | 8×8 ≈ 117, 6×6 ≈ 99, 4×4 ≈ 70, feedback 6×6 ≈ 70 bps/Hz; plateau after slot 4 | 112-116, ≈ 99, 75-78, ≈ 50 | matches for the proposed scheme; the benchmark is lower than in the paper (see below) |
+| Fig. 6 | frame-periodic dips; DP better than no DP; w/o DP connects all users one frame later | dips at every omni slot, plateau ≈ 100; but DP vs no DP within ±4 bps/Hz | shape matches; the DP advantage is **not** reproduced (see below) |
+| Fig. 3 | initial load leaves users out; load optimisation brings them in; DP balances further | 8 unconnected in slot 1 → 0 in slot 2 → balanced loads by slot 20 | matches qualitatively |
+
+### Where and why the replication differs
+
+* **Omni-slot rate (Figs. 6, 8).** The dips at the start of each frame reach ≈ 10 bps/Hz here, against
+  ≈ 35 in the paper's Fig. 6. Eq. (8) as printed is interference-limited (SINR ≤ 1/(K_u − 1) for every
+  user of a UAV with K_u loaded users), so with 16 users it cannot reach 35. Fig. 8 of the paper
+  starts at ≈ 5-7 bps/Hz in slot 1, which agrees with ours.
+* **Feedback-based benchmark (Fig. 8).** Ours gives ≈ 0.5× the proposed scheme (paper ≈ 0.7×). The
+  number of users served is the same; the per-user rate is lower (3.5 vs 6.6 bps/Hz) because 10× worse
+  sensing makes the coverage ellipses ≈ 3× wider, and constraint (45h) then forces wider, weaker beams.
+  The paper does not describe the benchmark's beamformer; we reuse the proposed one, which is the most
+  literal reading of "the combined effects of larger sensing error, lack of load optimization, and
+  higher communication overhead".
+* **Direction planning (Fig. 6) and the mobile UAVs' range of motion (Fig. 3).** At the Table III
+  values (30 m/s, ΔT = 0.01 s) a mobile UAV moves 0.3 m per slot: 6 m in two frames and 30 m in the
+  whole 100-slot run. The paper's Fig. 3(c) shows UAV 5 ≈ 40 m inward after two frames, which those
+  values cannot produce. In our drop the coalition game connects every user by frame 2 even without DP,
+  because the mobile UAVs' 100 m radius from their start points already reaches the overflow users. So
+  DP can only add the gain of moving ≈ 30 m closer. UAV 5's own rate does rise (12.2 vs 11.0 bps/Hz), but
+  the network total is within run-to-run noise.
