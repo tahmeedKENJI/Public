@@ -1,7 +1,7 @@
 """
 Build the navigation of the hand-written HTML docs.
 
-    python scripts/build_docs.py          (also run by: python -m isac_uav docs)
+    python scripts/build_docs.py [DOCS_DIR]     (default: <repo>/docs; also run by: python -m isac_uav docs)
 
 What it does, for every page listed in docs/_nav.json:
   1. gives every <h2> an id (a slug of its text) so sections can be linked to,
@@ -21,6 +21,8 @@ import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 DOCS = os.path.join(ROOT, "docs")
+if __name__ == "__main__" and len(sys.argv) > 1:
+    DOCS = os.path.abspath(sys.argv[1])
 
 H2 = re.compile(r"<h2([^>]*)>(.*?)</h2>", re.S)
 TAG = re.compile(r"<[^>]+>")

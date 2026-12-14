@@ -254,3 +254,15 @@ the authors' exact curves.
   because the mobile UAVs' 100 m radius from their start points already reaches the overflow users. So
   DP can only add the gain of moving ≈ 30 m closer. UAV 5's own rate does rise (12.2 vs 11.0 bps/Hz), but
   the network total is within run-to-run noise.
+
+## Reusing this approach for another paper
+
+`.claude/skills/paper-replication/` is a Claude skill that captures how this replication was built:
+* the workflow, from paper inventory to layers, tests, cache, notebook, CLI, docs and results;
+* the conventions (`references/`);
+* the docs theme and sidebar (`assets/`);
+* a scaffold script that creates the skeleton of a new replication:
+
+```bash
+python .claude/skills/paper-replication/scripts/scaffold.py ../my_next_paper --package my_pkg --title "Paper title"
+```
