@@ -1,6 +1,66 @@
-__pycache__/
-*.pyc
-.pytest_cache/
-.ipynb_checkpoints/
+# What git should not track in this repository.
+#
+# Deliberately NOT ignored, although they are generated:
+#   results/cache/*.pkl   experiment results (about 9 hours of compute); the notebook and
+#                         `python -m isac_uav figure` load them instead of recomputing
+#   results/figures/      the replicated figures, referenced by the README and the docs
+#   docs/api/, docs/files/, docs/guide/using-the-docs.html, docs/nav-data.js
+#                         built docs, kept so they open in a browser without a build step
+#   replication.ipynb     kept with its outputs, so it can be read without running it
+
+# ---------------------------------------------------------------- Python virtual environments
 .venv/
+venv/
+env/
+ENV/
+.python-version
+
+# ---------------------------------------------------------------- Python bytecode and build output
+__pycache__/
+*.py[cod]
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# ---------------------------------------------------------------- test and tool caches
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.cache/
+
+# ---------------------------------------------------------------- Jupyter
+.ipynb_checkpoints/
+.virtual_documents/
+
+# ---------------------------------------------------------------- logs
+# Run logs from `nohup python scripts/precompute.py > results/logs/...`. The three
+# precompute_*.log files already in git stay tracked: the documented run times come from them.
+*.log
+nohup.out
+results/logs/*
+!results/logs/.gitkeep
+
+# ---------------------------------------------------------------- packaged skill (rebuilt on demand)
 *.skill
+
+# ---------------------------------------------------------------- local secrets and settings
+.env
+.env.*
+.claude/settings.local.json
+
+# ---------------------------------------------------------------- editors and operating systems
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
