@@ -1,0 +1,353 @@
+// Top-down orthographic view: the water surface as an image (peaks cyan,
+// troughs black) with obstacles, sources, receivers and edit handles drawn
+// as vectors on top.
+(function () {
+  const K = RT.const;
+  const O = RT.objects;
+
+  const STYLE = {
+    reflective: { fill: '#cfd8e3', stroke: '#ffffff' },
+    opaque: { fill: '#24242c', stroke: '#8a8a99' },
+    refractive: { fill: 'rgba(167, 139, 250, 0.22)', stroke: '#c4b5fd' },
+  };
+
+  // Colour map indexed by the gained displacement v in [-LUT_RANGE, LUT_RANGE].
+  // v is soft-compressed with tanh so faint diffracted waves stay visible
+  // next to a strong source: trough -> black, flat -> mid teal, peak -> cyan.
+  const LUT_RANGE = 4;
+  const LUT_SIZE = 1024;
+
+  function buildLut() {
+    const lut = new Uint32Array(LUT_SIZE);
+    for (let k = 0; k < LUT_SIZE; k++) {
+      const v = ((k + 0.5) / LUT_SIZE) * 2 * LUT_RANGE - LUT_RANGE;
+      const t = 0.5 + 0.5 * Math.tanh(v);
+      const g = Math.round(255 * Math.pow(t, 1.1));
+      const b = Math.round(255 * Math.pow(t, 1.05));
+      lut[k] = (255 << 24) | (b << 16) | (g << 8) | 0; // ABGR (little-endian RGBA)
+    }
+    return lut;
+  }
+
+  class Render2D {
+    constructor(canvas, app) {
+      this.canvas = canvas;
+      this.app = app;
+      this.ctx = canvas.getContext('2d');
+      this.off = document.createElement('canvas');
+      this.off.width = K.W;
+      this.off.height = K.H;
+      this.offCtx = this.off.getContext('2d');
+      this.img = this.offCtx.createImageData(K.W, K.H);
+      this.pix = new Uint32Array(this.img.data.buffer);
+      this.lut = buildLut();
+      this.scale = 1;
+      this.ox = 0;
+      this.oy = 0;
+      this.hover = null;
+    }
+
+    resize() {
+      const r = this.canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      this.cssW = Math.max(10, r.width);
+      this.cssH = Math.max(10, r.height);
+      this.canvas.width = Math.round(this.cssW * dpr);
+      this.canvas.height = Math.round(this.cssH * dpr);
+      this.canvas.style.width = this.cssW + 'px';
+      this.canvas.style.height = this.cssH + 'px';
+      this.dpr = dpr;
+      const pad = 12;
+      this.scale = Math.min((this.cssW - 2 * pad) / K.W, (this.cssH - 2 * pad) / K.H);
+      this.ox = (this.cssW - K.W * this.scale) / 2;
+      this.oy = (this.cssH - K.H * this.scale) / 2;
+    }
+
+    /** CSS pixel -> grid coordinates. */
+    toGrid(px, py) {
+      return [(px - this.ox) / this.scale, (py - this.oy) / this.scale];
+    }
+
+    toScreen(gx, gy) {
+      return [this.ox + gx * this.scale, this.oy + gy * this.scale];
+    }
+
+    drawField() {
+      const { sim, gain } = this.app;
+      const u = sim.u, mat = sim.mat, pix = this.pix, lut = this.lut;
+      const N = u.length;
+      const kScale = (gain * LUT_SIZE) / (2 * LUT_RANGE);
+      const kOff = LUT_SIZE / 2;
+      const kMax = LUT_SIZE - 1;
+      for (let i = 0; i < N; i++) {
+        if (mat[i] === 1) { pix[i] = 0xff2a2620; continue; }
+        let k = (u[i] * kScale + kOff) | 0;
+        k = k < 0 ? 0 : k > kMax ? kMax : k;
+        pix[i] = lut[k];
+      }
+      this.offCtx.putImageData(this.img, 0, 0);
+    }
+
+    draw() {
+      const { ctx, scale: s } = this;
+      const app = this.app;
+      this.drawField();
+
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.fillStyle = '#0b0f14';
+      ctx.fillRect(0, 0, this.cssW, this.cssH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this.off, this.ox, this.oy, K.W * s, K.H * s);
+
+      // Tank rim and the absorbing margin.
+      ctx.strokeStyle = '#3b4652';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(this.ox - 0.5, this.oy - 0.5, K.W * s + 1, K.H * s + 1);
+      if (app.sim.edges === 'absorb') {
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        const m = K.SPONGE * 0.5 * s;
+        ctx.strokeRect(this.ox + m, this.oy + m, K.W * s - 2 * m, K.H * s - 2 * m);
+        ctx.setLineDash([]);
+      }
+
+      const order = { obstacle: 0, source: 1, receiver: 2 };
+      const objs = [...app.objects].sort((a, b) => order[a.kind] - order[b.kind]);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(this.ox, this.oy, K.W * s, K.H * s); // objects may hang over the rim
+      ctx.clip();
+      for (const o of objs) this.drawObject(o, o === app.selected, o === this.hover);
+      ctx.restore();
+      if (app.selected) this.drawHandles(app.selected);
+      this.drawScaleBar();
+    }
+
+    withLocal(o, fn) {
+      const { ctx, scale: s } = this;
+      ctx.save();
+      ctx.translate(this.ox + o.x * s, this.oy + o.y * s);
+      ctx.rotate(o.angle);
+      ctx.scale(s, s);
+      fn(ctx, 1 / s); // second arg: one CSS pixel in local units
+      ctx.restore();
+    }
+
+    shapePath(ctx, o) {
+      ctx.beginPath();
+      switch (o.type) {
+        case 'line':
+          ctx.rect(-o.length / 2, -o.thickness / 2, o.length, o.thickness);
+          break;
+        case 'box':
+          ctx.rect(-o.w / 2, -o.h / 2, o.w, o.h);
+          break;
+        case 'circle':
+          ctx.arc(0, 0, o.r, 0, Math.PI * 2);
+          break;
+        case 'lens': {
+          const { R, d, a } = O.lensGeom(o);
+          const al = Math.asin(Math.min(1, a / R));
+          ctx.arc(d, 0, R, Math.PI - al, Math.PI + al);
+          ctx.arc(-d, 0, R, -al, al);
+          ctx.closePath();
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    parabolaPath(ctx, f, aperture, xShift) {
+      ctx.beginPath();
+      const n = 48;
+      for (let k = 0; k <= n; k++) {
+        const ly = -aperture / 2 + (aperture * k) / n;
+        const lx = (ly * ly) / (4 * f) + xShift;
+        if (k === 0) ctx.moveTo(lx, ly);
+        else ctx.lineTo(lx, ly);
+      }
+    }
+
+    drawObject(o, selected, hovered) {
+      const glow = selected ? '#ffffff' : hovered ? 'rgba(255,255,255,0.7)' : null;
+      if (o.kind === 'obstacle') {
+        const st = STYLE[o.material];
+        this.withLocal(o, (ctx, px) => {
+          if (o.type === 'parabola') {
+            this.parabolaPath(ctx, o.focal, o.aperture, 0);
+            ctx.lineWidth = o.thickness;
+            ctx.strokeStyle = o.material === 'refractive' ? 'rgba(167,139,250,0.55)' : st.fill;
+            ctx.stroke();
+            if (glow) { ctx.lineWidth = o.thickness + 3 * px; ctx.strokeStyle = glow; ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1; }
+            // focus marker
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.beginPath(); ctx.arc(o.focal, 0, 2.5 * px, 0, Math.PI * 2); ctx.fill();
+          } else {
+            this.shapePath(ctx, o);
+            ctx.fillStyle = st.fill;
+            ctx.fill();
+            if (o.material === 'opaque') this.hatch(ctx, o, px);
+            ctx.lineWidth = (glow ? 2 : 1) * px;
+            ctx.strokeStyle = glow || st.stroke;
+            ctx.stroke();
+          }
+        });
+        if (o.material === 'refractive' && (selected || hovered)) {
+          const [sx, sy] = this.toScreen(o.x, o.y);
+          this.label('n = ' + o.n.toFixed(2), sx + 6, sy - 6, '#ddd6fe');
+        }
+        return;
+      }
+
+      if (o.kind === 'receiver') {
+        const [sx, sy] = this.toScreen(o.x, o.y);
+        const ctx = this.ctx;
+        ctx.lineWidth = selected ? 2.5 : 1.75;
+        ctx.strokeStyle = o.color;
+        ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sx - 11, sy); ctx.lineTo(sx - 3, sy);
+        ctx.moveTo(sx + 3, sy); ctx.lineTo(sx + 11, sy);
+        ctx.moveTo(sx, sy - 11); ctx.lineTo(sx, sy - 3);
+        ctx.moveTo(sx, sy + 3); ctx.lineTo(sx, sy + 11);
+        ctx.stroke();
+        if (glow) { ctx.strokeStyle = glow; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2); ctx.stroke(); }
+        this.label(o.name, sx + 12, sy - 9, o.color);
+        return;
+      }
+
+      // Sources
+      if (o.type === 'headlight') {
+        this.withLocal(o, (ctx, px) => {
+          this.parabolaPath(ctx, o.focal, o.aperture, -o.focal);
+          ctx.lineWidth = o.thickness;
+          ctx.strokeStyle = STYLE.reflective.fill;
+          ctx.stroke();
+          if (glow) { ctx.lineWidth = o.thickness + 3 * px; ctx.strokeStyle = glow; ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1; }
+          this.arrow(ctx, px, Math.max(O.parabolaDepth(o.focal, o.aperture) - o.focal, 6) + 4, o.color);
+        });
+      } else if (o.type === 'array') {
+        this.withLocal(o, (ctx, px) => {
+          ctx.strokeStyle = o.color;
+          ctx.globalAlpha = 0.5;
+          ctx.lineWidth = 2 * px;
+          ctx.beginPath(); ctx.moveTo(0, -o.length / 2); ctx.lineTo(0, o.length / 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+          const N = Math.max(1, Math.round(o.elements));
+          const sp = N > 1 ? o.length / (N - 1) : 0;
+          ctx.fillStyle = o.color;
+          const r = Math.max(1, Math.min(2.5, sp / 2.5)) ;
+          for (let k = 0; k < N; k++) {
+            ctx.beginPath(); ctx.arc(0, N === 1 ? 0 : -o.length / 2 + sp * k, Math.max(r, 1.6 * px), 0, Math.PI * 2); ctx.fill();
+          }
+          if (glow) {
+            ctx.strokeStyle = glow; ctx.lineWidth = 1 * px;
+            ctx.strokeRect(-4, -o.length / 2 - 4, 8, o.length + 8);
+          }
+          // Beam direction (with steering)
+          ctx.save();
+          ctx.rotate(RT.rad(o.steer));
+          this.arrow(ctx, px, 8, o.color);
+          ctx.restore();
+        });
+      }
+      const [sx, sy] = this.toScreen(o.x, o.y);
+      if (o.type !== 'array') {
+        const ctx = this.ctx;
+        const pulse = 0.5 + 0.5 * Math.sin(this.app.sim.time * 2 * Math.PI * Math.min(o.freq, 4));
+        ctx.fillStyle = o.color;
+        ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = o.color;
+        ctx.globalAlpha = 0.4 + 0.4 * pulse;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(sx, sy, 8.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (glow) { ctx.strokeStyle = glow; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx, sy, 11, 0, Math.PI * 2); ctx.stroke(); }
+      }
+      this.label(o.name, sx + 10, sy - 10, o.color);
+    }
+
+    arrow(ctx, px, x0, color) {
+      const len = 16 * px;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.5 * px;
+      ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0 + len, 0); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x0 + len + 5 * px, 0);
+      ctx.lineTo(x0 + len - 2 * px, -4 * px);
+      ctx.lineTo(x0 + len - 2 * px, 4 * px);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    hatch(ctx, o, px) {
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 1 * px;
+      const r = O.boundRadius(o) + 4;
+      ctx.beginPath();
+      for (let k = -r; k <= r; k += 7 * px) { ctx.moveTo(k - r, -r); ctx.lineTo(k + r, r); }
+      ctx.stroke();
+      ctx.restore();
+      this.shapePath(ctx, o); // the path is not part of save/restore: put the outline back
+    }
+
+    label(text, x, y, color) {
+      const ctx = this.ctx;
+      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+    }
+
+    /** Screen positions of the selected object's handles. */
+    handlePositions(o) {
+      return O.handles(o).map((h) => {
+        const [wx, wy] = O.toWorld(o, h.lx, h.ly);
+        const [sx, sy] = this.toScreen(wx, wy);
+        return { ...h, sx, sy };
+      });
+    }
+
+    drawHandles(o) {
+      const ctx = this.ctx;
+      const [cx, cy] = this.toScreen(o.x, o.y);
+      for (const h of this.handlePositions(o)) {
+        if (h.rotate) {
+          ctx.strokeStyle = 'rgba(0,255,255,0.6)';
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(h.sx, h.sy); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#00ffff';
+          ctx.beginPath(); ctx.arc(h.sx, h.sy, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#003b3b'; ctx.lineWidth = 1.5; ctx.stroke();
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#0b0f14';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.rect(h.sx - 5, h.sy - 5, 10, 10); ctx.fill(); ctx.stroke();
+        }
+      }
+    }
+
+    drawScaleBar() {
+      const ctx = this.ctx;
+      const s = this.scale;
+      const mm = 50;
+      const x = this.ox + 10, y = this.oy + K.H * s - 10;
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y); ctx.lineTo(x + mm * s, y); ctx.lineTo(x + mm * s, y - 4); ctx.stroke();
+      this.label(mm + ' mm', x + 4, y - 6, 'rgba(255,255,255,0.85)');
+    }
+  }
+
+  RT.Render2D = Render2D;
+})();

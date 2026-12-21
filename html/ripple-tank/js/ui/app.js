@@ -1,0 +1,308 @@
+// Application controller: owns the simulation and the object list, wires
+// up the toolbar, pointer editing in the 2D view and the animation loop.
+(function () {
+  const K = RT.const;
+  const O = RT.objects;
+  const $ = (sel) => document.querySelector(sel);
+
+  class App {
+    constructor() {
+      this.sim = new RT.Simulation(K.W, K.H);
+      this.objects = [];
+      this.selected = null;
+      this.tool = 'select';
+      this.running = true;
+      this.stepsPerFrame = 4;
+      this.gain = 2.5;
+      this.scopeSpan = 0.5;
+      this.view = '2d';
+      this.mediumDirty = true;
+      this.elementsDirty = true;
+      this.drag = null;
+
+      this.recorder = new RT.Recorder();
+      this.r2d = new RT.Render2D($('#c2d'), this);
+      this.r3d = new RT.Render3D($('#c3d'), this);
+      this.scope = new RT.Scope($('#scope'), this);
+      this.inspector = new RT.Inspector($('#props'), $('#objlist'), this);
+
+      this.bindToolbar();
+      this.bindCanvas();
+      this.bindKeys();
+      window.addEventListener('resize', () => this.resize());
+      if (!this.r3d.ok) $('#view3d').classList.add('no-gl');
+
+      this.loadPreset('double-slit');
+      this.setView('2d');
+      this.frame = this.frame.bind(this);
+      requestAnimationFrame(this.frame);
+    }
+
+    // ----------------------------------------------------------- objects
+
+    add(o) {
+      if (o.kind === 'source') o.start = this.sim.time;
+      this.objects.push(o);
+      this.objectChanged(o);
+      this.recorder.sync(this.objects);
+      this.inspector.buildList();
+    }
+
+    remove(o) {
+      if (!o) return;
+      this.objects = this.objects.filter((x) => x !== o);
+      if (this.selected === o) this.selected = null;
+      this.mediumDirty = this.elementsDirty = true;
+      this.recorder.sync(this.objects);
+      this.inspector.build();
+      this.inspector.buildList();
+    }
+
+    duplicate(o) {
+      const c = O.clone(o);
+      c.x = RT.clamp(c.x + 15, 0, K.W);
+      c.y = RT.clamp(c.y + 15, 0, K.H);
+      this.add(c);
+      this.select(c);
+    }
+
+    select(o) {
+      this.selected = o || null;
+      this.inspector.build();
+      this.inspector.buildList();
+    }
+
+    /** Mark whatever the object's change affects for a rebuild next frame. */
+    objectChanged(o) {
+      if (o.kind === 'obstacle' || o.type === 'headlight') this.mediumDirty = true;
+      if (o.kind === 'source') this.elementsDirty = true;
+    }
+
+    clearAll() {
+      this.objects = [];
+      this.selected = null;
+      O.resetCounters();
+      this.mediumDirty = this.elementsDirty = true;
+      this.resetWaves();
+      this.recorder.sync(this.objects);
+      this.inspector.build();
+      this.inspector.buildList();
+    }
+
+    resetWaves() {
+      this.sim.clearField();
+      for (const o of this.objects) if (o.kind === 'source') o.start = 0;
+      this.recorder.clear();
+    }
+
+    loadPreset(name) {
+      const p = RT.presets[name];
+      if (!p) return;
+      this.clearAll();
+      for (const o of p.build()) this.add(o);
+      this.select(null);
+      this.resetWaves();
+    }
+
+    // ------------------------------------------------------------- loop
+
+    rebuild() {
+      if (this.mediumDirty) {
+        O.rasterize(this.sim, this.objects);
+        this.mediumDirty = false;
+      }
+      if (this.elementsDirty) {
+        O.buildElements(this.sim, this.objects);
+        this.elementsDirty = false;
+      }
+    }
+
+    advance(steps) {
+      this.rebuild();
+      for (let k = 0; k < steps; k++) {
+        this.sim.step();
+        this.recorder.record(this.sim, this.objects);
+      }
+    }
+
+    frame() {
+      if (this.running) this.advance(this.stepsPerFrame);
+      else this.rebuild();
+      if (this.view !== '3d') this.r2d.draw();
+      if (this.view !== '2d') this.r3d.draw();
+      this.scope.draw();
+      $('#clock').textContent = `t = ${this.sim.time.toFixed(2)} s`;
+      requestAnimationFrame(this.frame);
+    }
+
+    // --------------------------------------------------------------- UI
+
+    setView(v) {
+      this.view = v;
+      document.querySelectorAll('#viewSeg button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+      $('#view2d').classList.toggle('hidden', v === '3d');
+      $('#view3d').classList.toggle('hidden', v === '2d');
+      this.resize();
+    }
+
+    setTool(t) {
+      this.tool = t;
+      document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+      $('#c2d').style.cursor = t === 'select' ? 'default' : 'crosshair';
+      if (t === 'lens') $('#material').value = 'refractive';
+    }
+
+    setRunning(r) {
+      this.running = r;
+      $('#btnPlay').textContent = r ? '❚❚ Pause' : '▶ Play';
+      $('#btnPlay').classList.toggle('on', !r);
+    }
+
+    resize() {
+      this.r2d.resize();
+      this.r3d.resize();
+      this.scope.resize();
+    }
+
+    bindToolbar() {
+      // Buttons should not keep focus, or Space would both press them and toggle play.
+      document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
+      $('#btnPlay').addEventListener('click', () => this.setRunning(!this.running));
+      $('#btnStep').addEventListener('click', () => { this.setRunning(false); this.advance(this.stepsPerFrame); });
+      $('#btnResetWaves').addEventListener('click', () => this.resetWaves());
+      $('#btnClear').addEventListener('click', () => this.clearAll());
+      document.querySelectorAll('#viewSeg button').forEach((b) => b.addEventListener('click', () => this.setView(b.dataset.view)));
+      document.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', () => this.setTool(b.dataset.tool)));
+
+      const speed = $('#speed');
+      speed.value = this.stepsPerFrame;
+      speed.addEventListener('input', () => { this.stepsPerFrame = +speed.value; });
+      const gain = $('#gain');
+      gain.value = this.gain;
+      gain.addEventListener('input', () => { this.gain = +gain.value; });
+      $('#edges').addEventListener('change', (e) => { this.sim.edges = e.target.value; this.mediumDirty = true; });
+      $('#span').addEventListener('change', (e) => { this.scopeSpan = +e.target.value; });
+      $('#span').value = String(this.scopeSpan);
+
+      const preset = $('#preset');
+      preset.innerHTML = '<option value="">Load preset…</option>' +
+        Object.entries(RT.presets).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join('');
+      preset.addEventListener('change', () => {
+        if (preset.value) this.loadPreset(preset.value);
+        preset.value = '';
+        preset.blur();
+      });
+    }
+
+    pointerGrid(e) {
+      const r = e.currentTarget.getBoundingClientRect();
+      return this.r2d.toGrid(e.clientX - r.left, e.clientY - r.top);
+    }
+
+    /** Topmost object under the pointer: receivers, then sources, then obstacles. */
+    pick(gx, gy) {
+      const tol = 7 / this.r2d.scale;
+      const rank = { receiver: 0, source: 1, obstacle: 2 };
+      const cands = this.objects.filter((o) => O.hit(o, gx, gy, tol));
+      cands.sort((a, b) => rank[a.kind] - rank[b.kind] || this.objects.indexOf(b) - this.objects.indexOf(a));
+      return cands[0] || null;
+    }
+
+    pickHandle(e) {
+      if (!this.selected) return null;
+      const r = e.currentTarget.getBoundingClientRect();
+      const px = e.clientX - r.left, py = e.clientY - r.top;
+      let best = null, bestD = 10;
+      for (const h of this.r2d.handlePositions(this.selected)) {
+        const d = Math.hypot(h.sx - px, h.sy - py);
+        if (d < bestD) { best = h; bestD = d; }
+      }
+      return best;
+    }
+
+    bindCanvas() {
+      const c = $('#c2d');
+      c.addEventListener('contextmenu', (e) => e.preventDefault());
+      c.addEventListener('pointerdown', (e) => {
+        // Give keyboard shortcuts back to the tank (canvas is not focusable).
+        if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+        const [gx, gy] = this.pointerGrid(e);
+        c.setPointerCapture(e.pointerId);
+        if (e.button === 2) {
+          const o = this.pick(gx, gy);
+          if (o) this.remove(o);
+          return;
+        }
+        if (this.tool !== 'select') {
+          if (gx < 0 || gy < 0 || gx > K.W || gy > K.H) return;
+          const opts = RT.TYPES[this.tool].kind === 'obstacle' ? { material: $('#material').value } : {};
+          const o = O.create(this.tool, gx, gy, opts);
+          this.add(o);
+          this.select(o);
+          if (!e.shiftKey) this.setTool('select');
+          this.drag = { mode: 'move', o, dx: 0, dy: 0 };
+          return;
+        }
+        const h = this.pickHandle(e);
+        if (h) {
+          this.drag = { mode: 'handle', o: this.selected, h };
+          return;
+        }
+        const o = this.pick(gx, gy);
+        this.select(o);
+        if (o) this.drag = { mode: 'move', o, dx: gx - o.x, dy: gy - o.y };
+      });
+      c.addEventListener('pointermove', (e) => {
+        const [gx, gy] = this.pointerGrid(e);
+        const d = this.drag;
+        if (!d) {
+          const hov = this.tool === 'select' ? this.pick(gx, gy) : null;
+          this.r2d.hover = hov;
+          if (this.tool === 'select') c.style.cursor = this.pickHandle(e) ? 'grab' : hov ? 'move' : 'default';
+          return;
+        }
+        if (d.mode === 'move') {
+          d.o.x = RT.clamp(gx - d.dx, 0, K.W - 1);
+          d.o.y = RT.clamp(gy - d.dy, 0, K.H - 1);
+        } else {
+          const [lx, ly] = O.toLocal(d.o, gx, gy);
+          d.h.apply(d.o, lx, ly, gx, gy);
+        }
+        this.objectChanged(d.o);
+        this.inspector.refresh();
+      });
+      const end = () => {
+        if (this.drag) this.inspector.build();
+        this.drag = null;
+      };
+      c.addEventListener('pointerup', end);
+      c.addEventListener('pointercancel', end);
+      c.addEventListener('pointerleave', () => { this.r2d.hover = null; });
+    }
+
+    bindKeys() {
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+        if (e.key === ' ') { e.preventDefault(); this.setRunning(!this.running); }
+        else if (e.key === 'Delete' || e.key === 'Backspace') { if (this.selected) { e.preventDefault(); this.remove(this.selected); } }
+        else if (e.key === 'Escape') { this.setTool('select'); this.select(null); }
+        else if ((e.key === 'd' || e.key === 'D') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (this.selected) this.duplicate(this.selected); }
+        else if ((e.key === 'q' || e.key === 'e') && this.selected && this.selected.type !== 'point' && this.selected.type !== 'receiver') {
+          this.selected.angle += RT.rad(e.key === 'e' ? 5 : -5);
+          this.objectChanged(this.selected);
+          this.inspector.refresh();
+        } else {
+          const map = { v: 'select', p: 'point', a: 'array', h: 'headlight', r: 'receiver', l: 'line', b: 'parabola', x: 'box', c: 'circle', n: 'lens' };
+          const t = map[e.key.toLowerCase()];
+          if (t && !e.ctrlKey && !e.metaKey) this.setTool(t);
+        }
+        if (e.key === '1') this.setView('2d');
+        if (e.key === '2') this.setView('3d');
+        if (e.key === '3') this.setView('split');
+      });
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => { RT.app = new App(); });
+})();

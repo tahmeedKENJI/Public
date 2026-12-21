@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ripple Tank Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">Ripple Tank <span>prototype</span></div>
+
+    <div class="group">
+      <button id="btnPlay" title="Play / pause (Space)">❚❚ Pause</button>
+      <button id="btnStep" title="Advance one frame while paused">Step</button>
+      <button id="btnResetWaves" title="Flatten the water and restart time">Reset waves</button>
+      <button id="btnClear" title="Remove everything from the tank">Clear tank</button>
+      <span id="clock" class="clock">t = 0.00 s</span>
+    </div>
+
+    <div class="group seg" id="viewSeg" role="group" aria-label="View">
+      <button data-view="2d" class="on" title="2D top view (1)">2D top</button>
+      <button data-view="3d" title="3D view (2)">3D</button>
+      <button data-view="split" title="Side by side (3)">Split</button>
+    </div>
+
+    <div class="group">
+      <label class="ctl">Speed <input type="range" id="speed" min="1" max="12" step="1"></label>
+      <label class="ctl">Gain <input type="range" id="gain" min="0.3" max="10" step="0.1"></label>
+      <label class="ctl">Edges
+        <select id="edges">
+          <option value="absorb">Absorbing</option>
+          <option value="reflect">Reflective</option>
+        </select>
+      </label>
+      <select id="preset" aria-label="Load preset"></select>
+    </div>
+  </header>
+
+  <main>
+    <aside id="tools">
+      <h3>Edit</h3>
+      <button class="tool on" data-tool="select" title="Select, move, resize, rotate (V)">↖ Select / move</button>
+
+      <h3>Sources</h3>
+      <button class="tool" data-tool="point" title="Point source (P)"><i class="ic src">◉</i> Point</button>
+      <button class="tool" data-tool="array" title="Linear array (A)"><i class="ic src">⋮</i> Linear array</button>
+      <button class="tool" data-tool="headlight" title="Point source in a parabolic reflector (H)"><i class="ic src">◖</i> Parabolic headlight</button>
+
+      <h3>Receivers</h3>
+      <button class="tool" data-tool="receiver" title="Receiver probe (R)"><i class="ic rcv">⊕</i> Receiver</button>
+
+      <h3>Obstacles</h3>
+      <label class="mat">Material
+        <select id="material">
+          <option value="reflective">Reflective</option>
+          <option value="opaque">Opaque (absorbing)</option>
+          <option value="refractive">Refractive</option>
+        </select>
+      </label>
+      <button class="tool" data-tool="line" title="Line wall (L)"><i class="ic">─</i> Line</button>
+      <button class="tool" data-tool="parabola" title="Parabola (B)"><i class="ic">⊂</i> Parabola</button>
+      <button class="tool" data-tool="box" title="Box (X)"><i class="ic">▭</i> Box</button>
+      <button class="tool" data-tool="circle" title="Circle (C)"><i class="ic">○</i> Circle</button>
+      <button class="tool" data-tool="lens" title="Biconvex lens (N)"><i class="ic">⬮</i> Lens</button>
+
+      <div class="hint">
+        <p><b>Click</b> in the tank to place the active tool (hold <kbd>Shift</kbd> to keep placing).</p>
+        <p><b>Drag</b> objects to move them; drag the white squares to resize and the cyan dot to rotate.</p>
+        <p><kbd>Del</kbd> or right-click deletes · <kbd>Q</kbd>/<kbd>E</kbd> rotate · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates · <kbd>Space</kbd> pauses.</p>
+      </div>
+    </aside>
+
+    <section id="stage">
+      <div id="views">
+        <div class="view" id="view2d"><canvas id="c2d"></canvas></div>
+        <div class="view hidden" id="view3d">
+          <canvas id="c3d"></canvas>
+          <div class="overlay-hint">Drag to orbit · wheel to zoom · double-click to reset</div>
+          <div class="no-gl-msg">3D view needs WebGL2, which this browser did not provide.</div>
+        </div>
+      </div>
+      <div id="scopePanel">
+        <div class="scope-head">
+          <span>Waveforms</span>
+          <span class="muted small">sources show their drive signal, receivers the surface height at their position</span>
+          <label class="ctl">Span
+            <select id="span">
+              <option value="0.25">0.25 s</option>
+              <option value="0.5">0.5 s</option>
+              <option value="1">1 s</option>
+              <option value="2">2 s</option>
+              <option value="4">4 s</option>
+              <option value="6">6 s</option>
+            </select>
+          </label>
+        </div>
+        <div id="scopeWrap"><canvas id="scope"></canvas></div>
+      </div>
+    </section>
+
+    <aside id="inspector">
+      <h3>Properties</h3>
+      <div id="props"></div>
+      <h3>Objects</h3>
+      <ul id="objlist"></ul>
+    </aside>
+  </main>
+
+  <!-- Plain scripts (no modules) so the page also works when opened straight from disk. -->
+  <script src="js/core/constants.js"></script>
+  <script src="js/core/math.js"></script>
+  <script src="js/core/simulation.js"></script>
+  <script src="js/model/objects.js"></script>
+  <script src="js/render/render2d.js"></script>
+  <script src="js/render/render3d.js"></script>
+  <script src="js/render/scope.js"></script>
+  <script src="js/ui/presets.js"></script>
+  <script src="js/ui/inspector.js"></script>
+  <script src="js/ui/app.js"></script>
+</body>
+</html>

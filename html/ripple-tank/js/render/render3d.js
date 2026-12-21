@@ -1,0 +1,296 @@
+// 3D view: the water surface as a lit height field (WebGL2). Reflective
+// obstacles stand up as walls, opaque ones as low dark blocks, refractive
+// regions are tinted. Sources and receivers are drawn as coloured posts.
+// Drag to orbit, wheel to zoom, double-click to reset the camera.
+(function () {
+  const K = RT.const;
+
+  const SURFACE_VS = `#version 300 es
+  in vec2 a_xy;
+  in float a_h;
+  in float a_mat;
+  uniform mat4 u_mvp;
+  uniform vec2 u_half;
+  uniform float u_gain;
+  uniform float u_hs;
+  out vec3 v_pos;
+  out float v_val;
+  out float v_mat;
+  void main() {
+    float val = tanh(a_h * u_gain);   // same soft compression as the 2D view
+    float y = val * u_hs;
+    if (a_mat > 0.5 && a_mat < 1.5) y = 16.0;          // reflective wall
+    else if (a_mat > 1.5 && a_mat < 2.5) y = 6.0 + 0.3 * y; // opaque block
+    v_pos = vec3(a_xy.x - u_half.x, y, a_xy.y - u_half.y);
+    v_val = val;
+    v_mat = a_mat;
+    gl_Position = u_mvp * vec4(v_pos, 1.0);
+  }`;
+
+  const SURFACE_FS = `#version 300 es
+  precision highp float;
+  in vec3 v_pos;
+  in float v_val;
+  in float v_mat;
+  uniform vec3 u_eye;
+  out vec4 outColor;
+  void main() {
+    vec3 n = normalize(cross(dFdx(v_pos), dFdy(v_pos)));
+    if (n.y < 0.0) n = -n;
+    vec3 L = normalize(vec3(-0.35, 1.0, 0.45));
+    vec3 V = normalize(u_eye - v_pos);
+    float diff = max(dot(n, L), 0.0);
+    float spec = pow(max(dot(n, normalize(L + V)), 0.0), 48.0);
+    float t = 0.5 + 0.5 * v_val;
+    vec3 base = mix(vec3(0.0), vec3(0.0, 1.0, 1.0), t);   // trough black -> peak cyan
+    float specK = 0.35;
+    if (v_mat > 0.5 && v_mat < 1.5) { base = vec3(0.80, 0.84, 0.89); specK = 0.15; }
+    else if (v_mat > 1.5 && v_mat < 2.5) { base = vec3(0.15, 0.15, 0.19); specK = 0.05; }
+    else if (v_mat > 2.5) base = mix(base, vec3(0.65, 0.55, 0.98), 0.35);
+    vec3 col = base * (0.55 + 0.55 * diff) + vec3(specK) * spec;
+    outColor = vec4(col, 1.0);
+  }`;
+
+  const MARK_VS = `#version 300 es
+  in vec3 a_pos;
+  in vec3 a_col;
+  uniform mat4 u_mvp;
+  out vec3 v_col;
+  void main() {
+    v_col = a_col;
+    gl_Position = u_mvp * vec4(a_pos, 1.0);
+    gl_PointSize = 9.0;
+  }`;
+
+  const MARK_FS = `#version 300 es
+  precision mediump float;
+  in vec3 v_col;
+  uniform float u_points;
+  out vec4 outColor;
+  void main() {
+    if (u_points > 0.5 && length(gl_PointCoord - 0.5) > 0.5) discard;
+    outColor = vec4(v_col, 1.0);
+  }`;
+
+  function compile(gl, type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+
+  function program(gl, vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  function hexToRgb(hex) {
+    const v = parseInt(hex.slice(1), 16);
+    return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+  }
+
+  class Render3D {
+    constructor(canvas, app) {
+      this.canvas = canvas;
+      this.app = app;
+      this.ok = false;
+      this.resetCamera();
+      const gl = canvas.getContext('webgl2', { antialias: true });
+      if (!gl) return;
+      this.gl = gl;
+      try {
+        this.init();
+        this.ok = true;
+      } catch (e) {
+        console.error('3D view unavailable:', e);
+      }
+      this.bindControls();
+    }
+
+    resetCamera() {
+      this.yaw = -0.35;
+      this.pitch = 0.78;
+      this.dist = 430;
+    }
+
+    init() {
+      const gl = this.gl;
+      const W = K.W, H = K.H, N = W * H;
+      this.prog = program(gl, SURFACE_VS, SURFACE_FS);
+      this.mprog = program(gl, MARK_VS, MARK_FS);
+
+      this.vao = gl.createVertexArray();
+      gl.bindVertexArray(this.vao);
+
+      const xy = new Float32Array(N * 2);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; xy[2 * i] = x; xy[2 * i + 1] = y; }
+      const bind = (name, data, size, type, usage) => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+        const loc = gl.getAttribLocation(this.prog, name);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, type, false, 0, 0);
+        return b;
+      };
+      bind('a_xy', xy, 2, gl.FLOAT, gl.STATIC_DRAW);
+      this.hBuf = bind('a_h', new Float32Array(N), 1, gl.FLOAT, gl.DYNAMIC_DRAW);
+      this.mBuf = bind('a_mat', new Uint8Array(N), 1, gl.UNSIGNED_BYTE, gl.DYNAMIC_DRAW);
+
+      const idx = new Uint32Array((W - 1) * (H - 1) * 6);
+      let k = 0;
+      for (let y = 0; y < H - 1; y++) {
+        for (let x = 0; x < W - 1; x++) {
+          const i = y * W + x;
+          idx[k++] = i; idx[k++] = i + W; idx[k++] = i + 1;
+          idx[k++] = i + 1; idx[k++] = i + W; idx[k++] = i + W + 1;
+        }
+      }
+      const ib = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      this.nIdx = idx.length;
+      gl.bindVertexArray(null);
+
+      // Marker geometry (posts + caps), rebuilt every frame.
+      this.mvao = gl.createVertexArray();
+      gl.bindVertexArray(this.mvao);
+      this.mPosBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.mPosBuf);
+      let loc = gl.getAttribLocation(this.mprog, 'a_pos');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+      this.mColBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.mColBuf);
+      loc = gl.getAttribLocation(this.mprog, 'a_col');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+
+      this.u = {
+        mvp: gl.getUniformLocation(this.prog, 'u_mvp'),
+        half: gl.getUniformLocation(this.prog, 'u_half'),
+        gain: gl.getUniformLocation(this.prog, 'u_gain'),
+        hs: gl.getUniformLocation(this.prog, 'u_hs'),
+        eye: gl.getUniformLocation(this.prog, 'u_eye'),
+        mmvp: gl.getUniformLocation(this.mprog, 'u_mvp'),
+        points: gl.getUniformLocation(this.mprog, 'u_points'),
+      };
+      this.matVersion = -1;
+    }
+
+    bindControls() {
+      const c = this.canvas;
+      let drag = null;
+      c.addEventListener('pointerdown', (e) => {
+        drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, pitch: this.pitch };
+        c.setPointerCapture(e.pointerId);
+      });
+      c.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        this.yaw = drag.yaw - (e.clientX - drag.x) * 0.006;
+        this.pitch = RT.clamp(drag.pitch + (e.clientY - drag.y) * 0.006, 0.08, 1.52);
+      });
+      const end = () => { drag = null; };
+      c.addEventListener('pointerup', end);
+      c.addEventListener('pointercancel', end);
+      c.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        this.dist = RT.clamp(this.dist * Math.exp(e.deltaY * 0.001), 120, 1400);
+      }, { passive: false });
+      c.addEventListener('dblclick', () => this.resetCamera());
+    }
+
+    resize() {
+      const r = this.canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.canvas.width = Math.max(10, Math.round(r.width * dpr));
+      this.canvas.height = Math.max(10, Math.round(r.height * dpr));
+      this.canvas.style.width = r.width + 'px';
+      this.canvas.style.height = r.height + 'px';
+    }
+
+    draw() {
+      if (!this.ok) return;
+      const gl = this.gl;
+      const app = this.app;
+      const sim = app.sim;
+      const hs = 7;
+
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.clearColor(0.043, 0.059, 0.078, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+
+      const eye = [
+        this.dist * Math.cos(this.pitch) * Math.sin(this.yaw),
+        this.dist * Math.sin(this.pitch),
+        this.dist * Math.cos(this.pitch) * Math.cos(this.yaw),
+      ];
+      const proj = RT.m4.perspective(0.75, this.canvas.width / this.canvas.height, 5, 4000);
+      const view = RT.m4.lookAt(eye, [0, 0, 0], [0, 1, 0]);
+      const mvp = RT.m4.multiply(proj, view);
+
+      gl.useProgram(this.prog);
+      gl.bindVertexArray(this.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.hBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, sim.u);
+      if (this.matVersion !== sim.mediumVersion) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.mBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, sim.mat);
+        this.matVersion = sim.mediumVersion;
+      }
+      gl.uniformMatrix4fv(this.u.mvp, false, mvp);
+      gl.uniform2f(this.u.half, K.W / 2, K.H / 2);
+      gl.uniform1f(this.u.gain, app.gain);
+      gl.uniform1f(this.u.hs, hs);
+      gl.uniform3f(this.u.eye, eye[0], eye[1], eye[2]);
+      gl.drawElements(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_INT, 0);
+      gl.bindVertexArray(null);
+
+      // Posts for sources and receivers.
+      const pos = [], col = [], caps = [], capCol = [];
+      for (const o of app.objects) {
+        if (o.kind === 'obstacle') continue;
+        const pts = [[o.x, o.y]];
+        if (o.type === 'array') {
+          pts.length = 0;
+          for (const t of [-0.5, -0.25, 0, 0.25, 0.5]) pts.push(RT.objects.toWorld(o, 0, t * o.length));
+        }
+        const c = hexToRgb(o.color);
+        for (const [x, y] of pts) {
+          const h = Math.tanh(sim.sample(x, y) * app.gain) * hs;
+          const top = o.kind === 'receiver' ? 34 : 26;
+          const X = x - K.W / 2, Z = y - K.H / 2;
+          pos.push(X, h, Z, X, top, Z);
+          col.push(...c, ...c);
+          caps.push(X, top, Z);
+          capCol.push(...c);
+        }
+      }
+      if (pos.length) {
+        gl.useProgram(this.mprog);
+        gl.bindVertexArray(this.mvao);
+        gl.uniformMatrix4fv(this.u.mmvp, false, mvp);
+        const drawBatch = (p, c, mode, points) => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.mPosBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(p), gl.STREAM_DRAW);
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.mColBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(c), gl.STREAM_DRAW);
+          gl.uniform1f(this.u.points, points ? 1 : 0);
+          gl.drawArrays(mode, 0, p.length / 3);
+        };
+        drawBatch(pos, col, gl.LINES, false);
+        drawBatch(caps, capCol, gl.POINTS, true);
+        gl.bindVertexArray(null);
+      }
+    }
+  }
+
+  RT.Render3D = Render3D;
+})();
