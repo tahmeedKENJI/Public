@@ -36,6 +36,11 @@
   uniform vec3 u_eye;
   uniform vec3 u_peak;
   uniform vec3 u_trough;
+  uniform vec3 u_wall;
+  uniform vec3 u_opaque;
+  uniform vec3 u_refr;
+  uniform float u_refrMix;
+  uniform float u_spec;
   out vec4 outColor;
   void main() {
     vec3 n = normalize(cross(dFdx(v_pos), dFdy(v_pos)));
@@ -46,10 +51,10 @@
     float spec = pow(max(dot(n, normalize(L + V)), 0.0), 48.0);
     float t = 0.5 + 0.5 * v_val;
     vec3 base = mix(u_trough, u_peak, t);   // trough -> peak colour
-    float specK = 0.35;
-    if (v_mat > 0.5 && v_mat < 1.5) { base = vec3(0.80, 0.84, 0.89); specK = 0.15; }
-    else if (v_mat > 1.5 && v_mat < 2.5) { base = vec3(0.15, 0.15, 0.19); specK = 0.05; }
-    else if (v_mat > 2.5) base = mix(base, vec3(0.65, 0.55, 0.98), 0.35);
+    float specK = u_spec;
+    if (v_mat > 0.5 && v_mat < 1.5) { base = u_wall; specK = 0.15; }
+    else if (v_mat > 1.5 && v_mat < 2.5) { base = u_opaque; specK = 0.05; }
+    else if (v_mat > 2.5) base = mix(base, u_refr, u_refrMix);
     vec3 col = base * (0.55 + 0.55 * diff) + vec3(specK) * spec;
     outColor = vec4(col, 1.0);
   }`;
@@ -150,6 +155,11 @@
         eye: gl.getUniformLocation(this.prog, 'u_eye'),
         peak: gl.getUniformLocation(this.prog, 'u_peak'),
         trough: gl.getUniformLocation(this.prog, 'u_trough'),
+        wall: gl.getUniformLocation(this.prog, 'u_wall'),
+        opaque: gl.getUniformLocation(this.prog, 'u_opaque'),
+        refr: gl.getUniformLocation(this.prog, 'u_refr'),
+        refrMix: gl.getUniformLocation(this.prog, 'u_refrMix'),
+        spec: gl.getUniformLocation(this.prog, 'u_spec'),
         mmvp: gl.getUniformLocation(this.mprog, 'u_mvp'),
         points: gl.getUniformLocation(this.mprog, 'u_points'),
       };
@@ -271,7 +281,8 @@
       if (sim.W !== this.gridW || sim.H !== this.gridH) this.buildMesh();
 
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-      gl.clearColor(0.043, 0.059, 0.078, 1);
+      const TG = RT.theme.gl;
+      gl.clearColor(TG.clear[0], TG.clear[1], TG.clear[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
 
@@ -298,6 +309,11 @@
       gl.uniform2f(this.u.half, sim.W / 2, sim.H / 2);
       gl.uniform3fv(this.u.peak, hexToRgb(app.colors.peak));
       gl.uniform3fv(this.u.trough, hexToRgb(app.colors.trough));
+      gl.uniform3fv(this.u.wall, TG.wall);
+      gl.uniform3fv(this.u.opaque, TG.opaque);
+      gl.uniform3fv(this.u.refr, TG.refr);
+      gl.uniform1f(this.u.refrMix, TG.refrMix);
+      gl.uniform1f(this.u.spec, TG.spec);
       gl.uniform1f(this.u.gain, app.gain);
       gl.uniform1f(this.u.hs, hs);
       gl.uniform3f(this.u.eye, eye[0], eye[1], eye[2]);

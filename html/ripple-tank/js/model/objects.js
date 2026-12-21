@@ -8,8 +8,16 @@
   const K = RT.const;
   const clamp = RT.clamp;
 
-  const RECEIVER_COLORS = ['#ffd166', '#ff6b9d', '#a78bfa', '#7cfc8a', '#ff9f43', '#f368e0', '#54a0ff', '#c8d6e5'];
-  const SOURCE_COLORS = ['#ff8c42', '#ff5e5b', '#ffb347', '#e9c46a', '#f4a261'];
+  // Source / receiver colours come from the active theme's palette; each
+  // object keeps its palette index so it can be recoloured on a theme change.
+  function paletteColor(o) {
+    const list = RT.theme.palette[o.kind];
+    return list[o.colorIndex % list.length];
+  }
+
+  function recolor(objects) {
+    for (const o of objects) if (o.kind !== 'obstacle') o.color = paletteColor(o);
+  }
 
   const MATERIALS = {
     reflective: { id: 1, label: 'Reflective' },
@@ -66,12 +74,10 @@
 
   function assignName(o) {
     const k = nextCount(o);
-    if (o.kind === 'source') {
-      o.name = 'S' + k;
-      o.color = SOURCE_COLORS[(k - 1) % SOURCE_COLORS.length];
-    } else if (o.kind === 'receiver') {
-      o.name = 'R' + k;
-      o.color = RECEIVER_COLORS[(k - 1) % RECEIVER_COLORS.length];
+    if (o.kind === 'source' || o.kind === 'receiver') {
+      o.name = (o.kind === 'source' ? 'S' : 'R') + k;
+      o.colorIndex = k - 1;
+      o.color = paletteColor(o);
     } else {
       o.name = TYPES[o.type].label + ' ' + k;
     }
@@ -497,6 +503,6 @@
   RT.objects = {
     create, clone, resetCounters, toLocal, toWorld, lensGeom, parabolaDepth,
     insideLocal, boundRadius, rasterize, buildElements, handles, hit, schema,
-    setTank, spanLength,
+    setTank, spanLength, recolor,
   };
 })();

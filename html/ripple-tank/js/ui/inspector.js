@@ -35,7 +35,7 @@
         return;
       }
       const typeLabel = RT.TYPES[o.type].label;
-      let html = `<div class="prop-head"><span class="swatch" style="background:${o.color || '#cfd8e3'}"></span>
+      let html = `<div class="prop-head"><span class="swatch" style="background:${o.color || RT.theme.swatch[o.material]}"></span>
         <input class="name" data-key="name" value="${esc(o.name)}" spellcheck="false">
         <span class="muted small">${esc(typeLabel)}</span></div>`;
       this.fields = RT.objects.schema(o);
@@ -128,7 +128,7 @@
     buildList() {
       const app = this.app;
       const items = app.objects.map((o) => {
-        const color = o.color || (o.material === 'refractive' ? '#c4b5fd' : o.material === 'opaque' ? '#8a8a99' : '#cfd8e3');
+        const color = o.color || RT.theme.swatch[o.material];
         const sub = o.kind === 'obstacle' ? RT.MATERIALS[o.material].label.split(' ')[0] : RT.TYPES[o.type].label;
         return `<li data-id="${o.id}" class="${o === app.selected ? 'sel' : ''}">
           <span class="ico" style="color:${color}">${KIND_ICON[o.kind]}</span>

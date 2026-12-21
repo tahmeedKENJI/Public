@@ -19,7 +19,10 @@
       this.gain = 2.5;
       this.scopeSpan = 0.5;
       this.view = '2d';
-      this.colors = { peak: K.PEAK_COLOR, trough: K.TROUGH_COLOR };
+      let savedTheme = 'midnight';
+      try { savedTheme = localStorage.getItem('rt.theme') || savedTheme; } catch (e) { /* ignore */ }
+      RT.applyTheme(savedTheme);
+      this.colors = { ...RT.theme.wave };
       this.tankDrag = null; // live preview while dragging a tank edge
       this.mediumDirty = true;
       this.elementsDirty = true;
@@ -122,6 +125,18 @@
       this.r2d.resize();
       this.r3d.resetCamera();
       this.inspector.build(); // size limits in the schema follow the tank
+    }
+
+    /** Switch theme: interface, canvases, object palette and wave colours. */
+    setTheme(name) {
+      RT.applyTheme(name);
+      try { localStorage.setItem('rt.theme', RT.themeName); } catch (e) { /* ignore */ }
+      $('#theme').value = RT.themeName;
+      O.recolor(this.objects);
+      this.setColors(RT.theme.wave.peak, RT.theme.wave.trough);
+      this.inspector.build();
+      this.inspector.buildList();
+      this.resize(); // fonts and paddings may change panel sizes
     }
 
     setColors(peak, trough) {
@@ -265,7 +280,13 @@
       // Wave colours
       $('#peakColor').addEventListener('input', (e) => this.setColors(e.target.value, this.colors.trough));
       $('#troughColor').addEventListener('input', (e) => this.setColors(this.colors.peak, e.target.value));
-      $('#colorReset').addEventListener('click', () => this.setColors(K.PEAK_COLOR, K.TROUGH_COLOR));
+      $('#colorReset').addEventListener('click', () => this.setColors(RT.theme.wave.peak, RT.theme.wave.trough));
+
+      // Theme
+      const themeSel = $('#theme');
+      themeSel.innerHTML = Object.entries(RT.themes).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
+      themeSel.value = RT.themeName;
+      themeSel.addEventListener('change', () => this.setTheme(themeSel.value));
       this.setColors(this.colors.peak, this.colors.trough);
 
       const preset = $('#preset');

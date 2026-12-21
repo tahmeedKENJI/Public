@@ -8,7 +8,7 @@
 </head>
 <body>
   <header id="topbar">
-    <div class="brand">Ripple Tank <span>prototype</span></div>
+    <div class="brand"><span class="mark">Ripple Tank</span> <span class="tag">prototype</span></div>
 
     <div class="group">
       <button id="btnPlay" title="Play / pause (Space)">❚❚ Pause</button>
@@ -78,11 +78,14 @@
       <button id="tankFit" title="Reshape the tank to fill the 2D view (keeps its area)">Fit to view</button>
       <p class="muted small tip">Or drag the tank's right / bottom edge in the 2D view.</p>
 
-      <h3>Wave colours</h3>
+      <h3>Appearance</h3>
+      <label class="mat">Theme
+        <select id="theme" aria-label="Theme"></select>
+      </label>
       <div class="colors">
         <label><input type="color" id="peakColor"> Peak</label>
         <label><input type="color" id="troughColor"> Trough</label>
-        <button id="colorReset" title="Back to cyan / black">Reset</button>
+        <button id="colorReset" title="Back to this theme's wave colours">Reset</button>
       </div>
 
       <div class="hint">
@@ -145,6 +148,7 @@
   <script src="js/core/constants.js"></script>
   <script src="js/core/math.js"></script>
   <script src="js/core/simulation.js"></script>
+  <script src="js/ui/themes.js"></script>
   <script src="js/model/objects.js"></script>
   <script src="js/render/render2d.js"></script>
   <script src="js/render/render3d.js"></script>

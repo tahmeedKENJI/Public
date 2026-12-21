@@ -25,8 +25,7 @@ RT.const = {
   SPEED_MAX: 1,
   MAX_STEPS_PER_FRAME: 20, // cap so large tanks slow down instead of freezing
   STEP_BUTTON_STEPS: 10,   // solver steps per press of "Step"
-  PEAK_COLOR: '#00ffff',   // default display colours
-  TROUGH_COLOR: '#000000',
+  // Colours (UI, canvases, default wave colours) live in js/ui/themes.js.
 };
 
 RT.clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);

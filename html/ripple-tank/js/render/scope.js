@@ -86,15 +86,16 @@
       if (traces.length !== this.traceCount) this.resize();
       const ctx = this.ctx;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.fillStyle = '#0d1218';
+      const T = RT.theme.scope;
+      ctx.fillStyle = T.bg;
       ctx.fillRect(0, 0, this.cssW, this.cssH);
 
       const gutter = 92;
       const W = this.cssW - gutter - 8;
       const axisH = 18;
       if (!traces.length) {
-        ctx.fillStyle = '#6b7785';
-        ctx.font = '12px system-ui, sans-serif';
+        ctx.fillStyle = T.empty;
+        ctx.font = T.subFont.replace('10px', '12px');
         ctx.fillText('Add a source or a receiver to see its waveform here.', 14, 26);
         return;
       }
@@ -105,9 +106,9 @@
       // Time grid: a line every 0.1 s (of sim time), aligned to absolute time.
       const tNow = app.sim.time;
       const tick = span > 1.2 ? 0.25 : span > 0.5 ? 0.1 : 0.05;
-      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillStyle = '#5d6975';
-      ctx.font = '10px ui-monospace, monospace';
+      ctx.strokeStyle = T.grid;
+      ctx.fillStyle = T.tick;
+      ctx.font = T.subFont;
       ctx.lineWidth = 1;
       const firstTick = Math.ceil((tNow - span) / tick) * tick;
       for (let tt = firstTick; tt <= tNow + 1e-9; tt += tick) {
@@ -120,10 +121,10 @@
         const y0 = k * laneH;
         const mid = y0 + laneH / 2;
         const isSel = o === app.selected;
-        if (isSel) { ctx.fillStyle = 'rgba(0,255,255,0.06)'; ctx.fillRect(0, y0, this.cssW, laneH); }
-        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        if (isSel) { ctx.fillStyle = T.sel; ctx.fillRect(0, y0, this.cssW, laneH); }
+        ctx.strokeStyle = T.lane;
         ctx.beginPath(); ctx.moveTo(0, y0 + laneH - 0.5); ctx.lineTo(this.cssW, y0 + laneH - 0.5); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.strokeStyle = T.zero;
         ctx.setLineDash([2, 3]);
         ctx.beginPath(); ctx.moveTo(gutter, mid); ctx.lineTo(gutter + W, mid); ctx.stroke();
         ctx.setLineDash([]);
@@ -139,7 +140,8 @@
 
         const amp = (laneH / 2 - 5) / scale;
         ctx.strokeStyle = o.color;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = T.line;
+        ctx.lineJoin = 'round';
         ctx.beginPath();
         const stepPx = W / (n - 1);
         // Decimate to about one point per pixel (min/max per column keeps peaks).
@@ -155,10 +157,10 @@
 
         // Label gutter
         ctx.fillStyle = o.color;
-        ctx.font = '600 12px ui-monospace, monospace';
+        ctx.font = T.nameFont;
         ctx.fillText(o.name, 10, y0 + 16);
-        ctx.fillStyle = '#8b97a5';
-        ctx.font = '10px ui-monospace, monospace';
+        ctx.fillStyle = T.sub;
+        ctx.font = T.subFont;
         const kindLabel = o.kind === 'source' ? ({ array: 'array', headlight: 'reflector', linesrc: 'line', point: 'point' }[o.type]) + ' drive' : 'receiver';
         ctx.fillText(kindLabel, 10, y0 + 29);
         ctx.fillText('pk ' + peak.toFixed(3), 10, y0 + 41);

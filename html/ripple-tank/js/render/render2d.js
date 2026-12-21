@@ -5,11 +5,8 @@
   const K = RT.const;
   const O = RT.objects;
 
-  const STYLE = {
-    reflective: { fill: '#cfd8e3', stroke: '#ffffff' },
-    opaque: { fill: '#24242c', stroke: '#8a8a99' },
-    refractive: { fill: 'rgba(167, 139, 250, 0.22)', stroke: '#c4b5fd' },
-  };
+  // All colours come from the active theme (js/ui/themes.js).
+  const TC = () => RT.theme.canvas;
 
   // Colour map indexed by the gained displacement v in [-LUT_RANGE, LUT_RANGE].
   // v is soft-compressed with tanh so faint diffracted waves stay visible
@@ -41,7 +38,7 @@
       this.ctx = canvas.getContext('2d');
       this.off = document.createElement('canvas');
       this.offCtx = this.off.getContext('2d');
-      this.setColors(K.PEAK_COLOR, K.TROUGH_COLOR);
+      this.setColors(RT.theme.wave.peak, RT.theme.wave.trough);
       this.scale = 1;
       this.ox = 0;
       this.oy = 0;
@@ -156,19 +153,20 @@
       this.drawField();
 
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.fillStyle = '#0b0f14';
+      const T = TC();
+      ctx.fillStyle = T.bg;
       ctx.fillRect(0, 0, this.cssW, this.cssH);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(this.off, this.ox, this.oy, W * s, H * s);
 
       // Tank rim and the absorbing margin.
-      ctx.strokeStyle = '#3b4652';
+      ctx.strokeStyle = T.rim;
       ctx.lineWidth = 1;
       ctx.strokeRect(this.ox - 0.5, this.oy - 0.5, W * s + 1, H * s + 1);
       if (app.sim.edges === 'absorb') {
         ctx.setLineDash([4, 6]);
-        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.strokeStyle = T.sponge;
         const m = K.SPONGE * 0.5 * s;
         ctx.strokeRect(this.ox + m, this.oy + m, W * s - 2 * m, H * s - 2 * m);
         ctx.setLineDash([]);
@@ -200,7 +198,7 @@
 
     drawTankGrips() {
       const ctx = this.ctx;
-      ctx.fillStyle = 'rgba(160,180,200,0.55)';
+      ctx.fillStyle = TC().grip;
       for (const g of this.tankGrips()) {
         ctx.beginPath();
         if (g.id === 'e') ctx.roundRect(g.sx - 2.5, g.sy - 14, 5, 28, 2.5);
@@ -214,11 +212,11 @@
       const ctx = this.ctx, s = this.scale;
       ctx.save();
       ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = '#00ffff';
+      ctx.strokeStyle = TC().accent;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(this.ox, this.oy, d.W * s, d.H * s);
       ctx.restore();
-      this.label(`${d.W} × ${d.H} mm`, this.ox + d.W * s - 92, this.oy + d.H * s - 8, '#00ffff');
+      this.label(`${d.W} × ${d.H} mm`, this.ox + d.W * s - 92, this.oy + d.H * s - 8, TC().accent);
     }
 
     withLocal(o, fn) {
@@ -268,18 +266,19 @@
     }
 
     drawObject(o, selected, hovered) {
-      const glow = selected ? '#ffffff' : hovered ? 'rgba(255,255,255,0.7)' : null;
+      const T = TC();
+      const glow = selected ? T.select : hovered ? T.hover : null;
       if (o.kind === 'obstacle') {
-        const st = STYLE[o.material];
+        const st = T.materials[o.material];
         this.withLocal(o, (ctx, px) => {
           if (o.type === 'parabola') {
             this.parabolaPath(ctx, o.focal, o.aperture, 0);
             ctx.lineWidth = o.thickness;
-            ctx.strokeStyle = o.material === 'refractive' ? 'rgba(167,139,250,0.55)' : st.fill;
+            ctx.strokeStyle = st.shell;
             ctx.stroke();
             if (glow) { ctx.lineWidth = o.thickness + 3 * px; ctx.strokeStyle = glow; ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1; }
             // focus marker
-            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.fillStyle = T.focus;
             ctx.beginPath(); ctx.arc(o.focal, 0, 2.5 * px, 0, Math.PI * 2); ctx.fill();
           } else {
             this.shapePath(ctx, o);
@@ -293,7 +292,7 @@
         });
         if (o.material === 'refractive' && (selected || hovered)) {
           const [sx, sy] = this.toScreen(o.x, o.y);
-          this.label('n = ' + o.n.toFixed(2), sx + 6, sy - 6, '#ddd6fe');
+          this.label('n = ' + o.n.toFixed(2), sx + 6, sy - 6, T.nLabel);
         }
         return;
       }
@@ -301,14 +300,20 @@
       if (o.kind === 'receiver') {
         const [sx, sy] = this.toScreen(o.x, o.y);
         const ctx = this.ctx;
+        const cross = () => {
+          ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2);
+          ctx.moveTo(sx - 11, sy); ctx.lineTo(sx - 3, sy);
+          ctx.moveTo(sx + 3, sy); ctx.lineTo(sx + 11, sy);
+          ctx.moveTo(sx, sy - 11); ctx.lineTo(sx, sy - 3);
+          ctx.moveTo(sx, sy + 3); ctx.lineTo(sx, sy + 11);
+        };
+        cross();
+        ctx.lineWidth = (selected ? 2.5 : 1.75) + 2.5; // halo keeps it legible on any water colour
+        ctx.strokeStyle = T.markerHalo;
+        ctx.stroke();
+        cross();
         ctx.lineWidth = selected ? 2.5 : 1.75;
         ctx.strokeStyle = o.color;
-        ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(sx - 11, sy); ctx.lineTo(sx - 3, sy);
-        ctx.moveTo(sx + 3, sy); ctx.lineTo(sx + 11, sy);
-        ctx.moveTo(sx, sy - 11); ctx.lineTo(sx, sy - 3);
-        ctx.moveTo(sx, sy + 3); ctx.lineTo(sx, sy + 11);
         ctx.stroke();
         if (glow) { ctx.strokeStyle = glow; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2); ctx.stroke(); }
         this.label(o.name, sx + 12, sy - 9, o.color);
@@ -320,7 +325,7 @@
         this.withLocal(o, (ctx, px) => {
           this.parabolaPath(ctx, o.focal, o.aperture, -o.focal);
           ctx.lineWidth = o.thickness;
-          ctx.strokeStyle = STYLE.reflective.fill;
+          ctx.strokeStyle = T.materials.reflective.shell;
           ctx.stroke();
           if (glow) { ctx.lineWidth = o.thickness + 3 * px; ctx.strokeStyle = glow; ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1; }
           this.arrow(ctx, px, Math.max(O.parabolaDepth(o.focal, o.aperture) - o.focal, 6) + 4, o.color);
@@ -377,7 +382,9 @@
         const ctx = this.ctx;
         const pulse = 0.5 + 0.5 * Math.sin(this.app.sim.time * 2 * Math.PI * Math.min(o.freq, 4));
         ctx.fillStyle = o.color;
-        ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = T.markerHalo;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.strokeStyle = o.color;
         ctx.globalAlpha = 0.4 + 0.4 * pulse;
         ctx.lineWidth = 1.5;
@@ -405,7 +412,7 @@
     hatch(ctx, o, px) {
       ctx.save();
       ctx.clip();
-      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.strokeStyle = TC().hatch;
       ctx.lineWidth = 1 * px;
       const r = O.boundRadius(o) + 4;
       ctx.beginPath();
@@ -417,9 +424,10 @@
 
     label(text, x, y, color) {
       const ctx = this.ctx;
-      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = TC().font;
       ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = TC().halo;
       ctx.strokeText(text, x, y);
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
@@ -436,20 +444,21 @@
 
     drawHandles(o) {
       const ctx = this.ctx;
+      const T = TC();
       const [cx, cy] = this.toScreen(o.x, o.y);
       for (const h of this.handlePositions(o)) {
         if (h.rotate) {
-          ctx.strokeStyle = 'rgba(0,255,255,0.6)';
+          ctx.strokeStyle = T.accentLine;
           ctx.setLineDash([3, 3]);
           ctx.lineWidth = 1;
           ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(h.sx, h.sy); ctx.stroke();
           ctx.setLineDash([]);
-          ctx.fillStyle = '#00ffff';
+          ctx.fillStyle = T.accent;
           ctx.beginPath(); ctx.arc(h.sx, h.sy, 5.5, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#003b3b'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.strokeStyle = T.accentInk; ctx.lineWidth = 1.5; ctx.stroke();
         } else {
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#0b0f14';
+          ctx.fillStyle = T.handleFill;
+          ctx.strokeStyle = T.handleStroke;
           ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.rect(h.sx - 5, h.sy - 5, 10, 10); ctx.fill(); ctx.stroke();
         }
@@ -461,10 +470,10 @@
       const s = this.scale;
       const mm = 50;
       const x = this.ox + 10, y = this.oy + this.H * s - 10;
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.strokeStyle = TC().ink;
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y); ctx.lineTo(x + mm * s, y); ctx.lineTo(x + mm * s, y - 4); ctx.stroke();
-      this.label(mm + ' mm', x + 4, y - 6, 'rgba(255,255,255,0.85)');
+      this.label(mm + ' mm', x + 4, y - 6, TC().ink);
     }
   }
 
