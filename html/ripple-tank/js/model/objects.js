@@ -255,7 +255,7 @@
   /** Rebuild the simulation media from the obstacles (and headlight reflectors). */
   function rasterize(sim, objects) {
     sim.resetMedium();
-    const { W, H, wall, mat, c2, damp, opaque } = sim;
+    const { W, H, wall, mat, c2, opaque } = sim;
     for (const o of objects) {
       const isShell = o.type === 'headlight';
       if (o.kind !== 'obstacle' && !isShell) continue;
@@ -275,7 +275,6 @@
           wall[i] = mid === 1 ? 1 : 0;
           c2[i] = mid === 3 ? c2n : K.C2;
           opaque[i] = mid === 2 ? K.OPAQUE_DAMP : 0;
-          damp[i] = sim.edgeDamp(i);
         }
       }
     }

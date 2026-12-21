@@ -40,17 +40,21 @@ Any number of sources and receivers can be added.
 
 ## Physics
 
-The surface obeys the damped 2D wave equation `u_tt + γ u_t = c(x,y)² ∇²u`. It is
-solved with an explicit leapfrog finite-difference scheme on a 1 mm grid:
+The surface obeys the 2D wave equation `u_tt = c(x,y)² ∇²u`. It is solved in
+first-order form (surface height `p` at cell centres, velocities `v` on the cell
+faces of a staggered 1 mm grid) with explicit leapfrog steps. In open water this
+is exactly the standard 5-point leapfrog scheme: the switch to it changed probe
+signals by about 1e-6.
 
 - The open-water speed is 0.3 m/s and the time step is 1/600 s, so the Courant number is 0.5 (stable up to 1/√2). At 20 Hz the wavelength is 15 mm.
-- **Reflective** cells pin `u = 0`.
+- **Reflective** cells pin `p = 0`.
 - **Refractive** cells use `c / n`. The index range is 0.75–3, limited by stability.
-- **Opaque** cells add damping. The damping mask is blurred so it absorbs gradually instead of acting as a hard edge.
-- The **absorbing edge** is a 30-cell sponge layer with quadratic damping.
+- **Opaque** cells are a *matched absorber*: equal damping on `p` and `v` keeps their impedance equal to open water's, so waves go in instead of bouncing off. They reflect 1–2.5% and an 8 mm wall passes nothing. The earlier damping-only version reflected 29–61%.
+- The **absorbing edge** is a 30-cell *perfectly matched layer* (PML) with a cubic damping profile. Measured echo: about 0.001% of a perfect mirror's at 6–30 Hz, head-on, at 45° and into a corner. The earlier damping sponge reflected 6% (30 Hz) to 48% (6 Hz), which is what made long-running waves look distorted.
+- The remaining long-distance effect is *numerical dispersion*. On the grid, short waves travel slightly slow, and slightly slower along the axes than diagonally: about 1.3% vs 0.5% at 30 Hz (λ = 10 mm), and about 0.3% at 15 Hz. Over many wavelengths, high-frequency rings can turn faintly square. Below 20 Hz it is negligible.
 - Sources are soft (additive) Gaussian forcing, so they do not scatter waves. A linear array steers with per-element time delays, so steering also works for pulses.
-- A one-sided **line source** is a pair of driven strips a quarter wavelength apart. The rear strip is inverted and delayed by its travel time, so the two cancel toward the back (≈ 4% leakage at 15 Hz, < 2% above 20 Hz) and add toward the front. The drive is scaled by frequency, so the plane wave stays at about 0.8 × amplitude across the range. A custom-length line has soft ends to reduce edge diffraction.
-- With several tones, a line source gets its own strip pair and frequency-scaled drive for each tone. A single quarter-wave spacing would cancel the forward wave at twice its frequency. Checked: a 15 + 30 Hz line gives exactly the sum of the two single-tone lines, and backward leakage stays at about 4% or less.
+- A one-sided **line source** is a pair of driven strips a quarter wavelength apart. The rear strip is inverted and delayed by its travel time, so the two cancel toward the back (about 1% leakage) and add toward the front. The drive is scaled by frequency, so the plane wave stays at about 0.8 × amplitude across the range. A custom-length line has soft ends to reduce edge diffraction.
+- With several tones, a line source gets its own strip pair and frequency-scaled drive for each tone. A single quarter-wave spacing would cancel the forward wave at twice its frequency. Checked: a 15 + 30 Hz line gives exactly the sum of the two single-tone lines, and backward leakage stays at about 1%.
 - The display compresses the amplitude with `tanh`, so faint diffracted waves stay visible next to a strong source. The **Gain** slider sets how hard it compresses.
 
 ## Layout
@@ -84,8 +88,7 @@ what lets the page run from `file://`.
 
 ## Prototype limitations / next steps
 
-- The solver runs on the CPU, and its cost grows with tank area: about 0.75 ms per step at 400 × 250 and 6 ms at 1000 × 800 (the solver is capped at 20 steps per frame, so big tanks at high speed slow down instead of freezing). A GPU solver, or a coarser cell size for big tanks, would lift that.
-- Long waves (below about 10 Hz) are partly reflected by the 30 mm absorbing edge.
+- The solver runs on the CPU, and its cost grows with tank area: about 1.1 ms per step at 400 × 250 and 9 ms at 1000 × 800 (the solver is capped at 20 steps per frame, so big tanks at high speed slow down instead of freezing). A GPU solver, or a coarser cell size for big tanks, would lift that.
 - The numerical dispersion of the 5-point stencil slows short waves. Keep the wavelength above about 8 cells (≤ 40 Hz in open water, less inside high-index media).
 - Linear arrays radiate both forward and backward, because there is no baffle.
 - Still to do: saving and loading scenes, receiver spectra (FFT), intensity (time-averaged) view, and a wave-speed or depth map for gradual refraction.

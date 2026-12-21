@@ -15,9 +15,10 @@ RT.const = {
   C_CELLS: 300,      // open-water wave speed, cells / second
   DT: 1 / 600,       // seconds per simulation step
   C2: 0.25,          // (c dt / dx)^2 in open water
-  SPONGE: 30,        // width in cells of the absorbing layer at the tank edge
-  SPONGE_MAX: 0.35,  // damping at the outermost cell of that layer
-  OPAQUE_DAMP: 0.6,  // damping inside opaque (absorbing) obstacles
+  SPONGE: 30,        // thickness in cells of the absorbing layer (PML) at the tank edge
+  PML_R: 1e-5,       // PML design reflection (sets its peak damping)
+  PML_POWER: 3,      // PML damping profile exponent across the layer
+  OPAQUE_DAMP: 0.6,  // damping rate (per step) inside opaque obstacles, before blurring
   HISTORY: 4096,     // waveform samples kept per trace
   N_MIN: 0.75,       // refractive index range (lower bound keeps the solver stable)
   N_MAX: 3,
