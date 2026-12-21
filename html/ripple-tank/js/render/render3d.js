@@ -1,7 +1,8 @@
 // 3D view: the water surface as a lit height field (WebGL2). Reflective
 // obstacles stand up as walls, opaque ones as low dark blocks, refractive
 // regions are tinted. Sources and receivers are drawn as coloured posts.
-// Drag to orbit, wheel to zoom, double-click to reset the camera.
+// Drag to orbit; right-drag, middle-drag or Shift+drag to pan; wheel to
+// zoom; double-click to reset the camera.
 (function () {
   const K = RT.const;
 
@@ -116,6 +117,24 @@
       this.yaw = -0.35;
       this.pitch = 0.78;
       this.dist = 1.2 * Math.max(sim.W, sim.H * 1.5);
+      this.target = [0, 0, 0]; // look-at point on the water plane (tank centre = origin)
+    }
+
+    /**
+     * Slide the look-at point across the water plane by a screen-space drag
+     * (dx, dy in CSS px) so the surface follows the pointer.
+     */
+    pan(dx, dy) {
+      const sim = this.app.sim;
+      const k = (this.dist * 1.1) / Math.max(200, this.canvas.clientHeight);
+      const right = [Math.cos(this.yaw), -Math.sin(this.yaw)];  // (x, z)
+      const toward = [Math.sin(this.yaw), Math.cos(this.yaw)];  // toward the camera
+      const fy = k / Math.max(0.25, Math.sin(this.pitch));      // foreshortened axis
+      const t = this.target;
+      t[0] += -right[0] * dx * k - toward[0] * dy * fy;
+      t[2] += -right[1] * dx * k - toward[1] * dy * fy;
+      t[0] = RT.clamp(t[0], -sim.W * 0.75, sim.W * 0.75);
+      t[2] = RT.clamp(t[2], -sim.H * 0.75, sim.H * 0.75);
     }
 
     init() {
@@ -205,16 +224,26 @@
     bindControls() {
       const c = this.canvas;
       let drag = null;
+      c.addEventListener('contextmenu', (e) => e.preventDefault());
       c.addEventListener('pointerdown', (e) => {
-        drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, pitch: this.pitch };
+        const panMode = e.button === 1 || e.button === 2 || e.shiftKey;
+        if (e.button === 1) e.preventDefault(); // no autoscroll
+        drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, pitch: this.pitch, pan: panMode };
+        c.style.cursor = panMode ? 'move' : 'grabbing';
         c.setPointerCapture(e.pointerId);
       });
       c.addEventListener('pointermove', (e) => {
         if (!drag) return;
+        if (drag.pan) {
+          this.pan(e.clientX - drag.x, e.clientY - drag.y);
+          drag.x = e.clientX;
+          drag.y = e.clientY;
+          return;
+        }
         this.yaw = drag.yaw - (e.clientX - drag.x) * 0.006;
         this.pitch = RT.clamp(drag.pitch + (e.clientY - drag.y) * 0.006, 0.08, 1.52);
       });
-      const end = () => { drag = null; };
+      const end = () => { drag = null; c.style.cursor = ''; };
       c.addEventListener('pointerup', end);
       c.addEventListener('pointercancel', end);
       c.addEventListener('wheel', (e) => {
@@ -246,13 +275,14 @@
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
 
+      const t = this.target;
       const eye = [
-        this.dist * Math.cos(this.pitch) * Math.sin(this.yaw),
-        this.dist * Math.sin(this.pitch),
-        this.dist * Math.cos(this.pitch) * Math.cos(this.yaw),
+        t[0] + this.dist * Math.cos(this.pitch) * Math.sin(this.yaw),
+        t[1] + this.dist * Math.sin(this.pitch),
+        t[2] + this.dist * Math.cos(this.pitch) * Math.cos(this.yaw),
       ];
       const proj = RT.m4.perspective(0.75, this.canvas.width / this.canvas.height, 5, 8000);
-      const view = RT.m4.lookAt(eye, [0, 0, 0], [0, 1, 0]);
+      const view = RT.m4.lookAt(eye, t, [0, 1, 0]);
       const mvp = RT.m4.multiply(proj, view);
 
       gl.useProgram(this.prog);

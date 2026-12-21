@@ -45,6 +45,11 @@
       this.scale = 1;
       this.ox = 0;
       this.oy = 0;
+      // View zoom/pan on top of the fit-to-view transform.
+      this.fit = 1;
+      this.zoom = 1;
+      this.panX = 0; // CSS px offset of the tank from its centred position
+      this.panY = 0;
       this.hover = null;
     }
 
@@ -76,9 +81,46 @@
       this.canvas.style.height = this.cssH + 'px';
       this.dpr = dpr;
       const pad = 18; // room for the tank resize grips
-      this.scale = Math.min((this.cssW - 2 * pad) / this.W, (this.cssH - 2 * pad) / this.H);
-      this.ox = (this.cssW - this.W * this.scale) / 2;
-      this.oy = (this.cssH - this.H * this.scale) / 2;
+      this.fit = Math.min((this.cssW - 2 * pad) / this.W, (this.cssH - 2 * pad) / this.H);
+      this.updateTransform();
+    }
+
+    static get MAX_ZOOM() { return 24; }
+
+    updateTransform() {
+      if (this.zoom <= 1.0001) { this.zoom = 1; this.panX = this.panY = 0; }
+      this.scale = this.fit * this.zoom;
+      const w = this.W * this.scale, h = this.H * this.scale;
+      // Keep at least a strip of the tank on screen.
+      const m = 60;
+      const cx = (this.cssW - w) / 2, cy = (this.cssH - h) / 2;
+      this.panX = RT.clamp(this.panX, m - w - cx, this.cssW - m - cx);
+      this.panY = RT.clamp(this.panY, m - h - cy, this.cssH - m - cy);
+      this.ox = cx + this.panX;
+      this.oy = cy + this.panY;
+      if (this.onViewChange) this.onViewChange(this.zoom);
+    }
+
+    /** Zoom by `factor`, keeping the tank point under (px, py) fixed on screen. */
+    zoomAt(px, py, factor) {
+      const [gx, gy] = this.toGrid(px, py);
+      this.zoom = RT.clamp(this.zoom * factor, 1, Render2D.MAX_ZOOM);
+      const s = this.fit * this.zoom;
+      // Solve ox' + gx * s = px for the pan that keeps (gx, gy) under the cursor.
+      this.panX = px - gx * s - (this.cssW - this.W * s) / 2;
+      this.panY = py - gy * s - (this.cssH - this.H * s) / 2;
+      this.updateTransform();
+    }
+
+    panBy(dx, dy) {
+      this.panX += dx;
+      this.panY += dy;
+      this.updateTransform();
+    }
+
+    resetView() {
+      this.zoom = 1;
+      this.updateTransform();
     }
 
     /** CSS pixel -> grid coordinates. */

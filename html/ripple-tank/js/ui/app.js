@@ -12,7 +12,10 @@
       this.selected = null;
       this.tool = 'select';
       this.running = true;
-      this.stepsPerFrame = 4;
+      // Playback speed as a fraction of real time (1 = 600 steps per second).
+      this.speed = 0.1;
+      this.stepAcc = 0;
+      this.lastFrame = null;
       this.gain = 2.5;
       this.scopeSpan = 0.5;
       this.view = '2d';
@@ -29,6 +32,7 @@
       this.inspector = new RT.Inspector($('#props'), $('#objlist'), this);
 
       this.bindToolbar();
+      this.bindPanels();
       this.bindCanvas();
       this.bindKeys();
       window.addEventListener('resize', () => this.resize());
@@ -114,6 +118,7 @@
       this.mediumDirty = this.elementsDirty = true;
       $('#tankW').value = W;
       $('#tankH').value = H;
+      this.r2d.zoom = 1;
       this.r2d.resize();
       this.r3d.resetCamera();
       this.inspector.build(); // size limits in the schema follow the tank
@@ -157,9 +162,18 @@
       }
     }
 
-    frame() {
-      if (this.running) this.advance(this.stepsPerFrame);
-      else this.rebuild();
+    frame(now) {
+      // Run as many solver steps as the chosen speed calls for since the last
+      // frame, so playback speed does not depend on the display's refresh rate.
+      const dt = this.lastFrame === null ? 1 / 60 : Math.min(0.1, (now - this.lastFrame) / 1000);
+      this.lastFrame = now;
+      if (this.running) {
+        this.stepAcc += (this.speed * dt) / K.DT;
+        let n = Math.floor(this.stepAcc);
+        this.stepAcc -= n;
+        if (n > K.MAX_STEPS_PER_FRAME) { n = K.MAX_STEPS_PER_FRAME; this.stepAcc = 0; } // big tanks: drop, don't spiral
+        this.advance(n);
+      } else this.rebuild();
       if (this.view !== '3d') this.r2d.draw();
       if (this.view !== '2d') this.r3d.draw();
       this.scope.draw();
@@ -200,15 +214,21 @@
       // Buttons should not keep focus, or Space would both press them and toggle play.
       document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
       $('#btnPlay').addEventListener('click', () => this.setRunning(!this.running));
-      $('#btnStep').addEventListener('click', () => { this.setRunning(false); this.advance(this.stepsPerFrame); });
+      $('#btnStep').addEventListener('click', () => { this.setRunning(false); this.advance(K.STEP_BUTTON_STEPS); });
       $('#btnResetWaves').addEventListener('click', () => this.resetWaves());
       $('#btnClear').addEventListener('click', () => this.clearAll());
       document.querySelectorAll('#viewSeg button').forEach((b) => b.addEventListener('click', () => this.setView(b.dataset.view)));
       document.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', () => this.setTool(b.dataset.tool)));
 
+      // Speed slider is logarithmic: 0..100 -> SPEED_MIN..SPEED_MAX x real time.
       const speed = $('#speed');
-      speed.value = this.stepsPerFrame;
-      speed.addEventListener('input', () => { this.stepsPerFrame = +speed.value; });
+      const [sMin, sMax] = [K.SPEED_MIN, K.SPEED_MAX];
+      const toSpeed = (v) => sMin * Math.pow(sMax / sMin, v / 100);
+      const toSlider = (x) => (100 * Math.log(x / sMin)) / Math.log(sMax / sMin);
+      const showSpeed = () => { $('#speedLabel').textContent = (this.speed < 0.1 ? this.speed.toFixed(3) : this.speed.toFixed(2)) + '×'; };
+      speed.value = toSlider(this.speed);
+      showSpeed();
+      speed.addEventListener('input', () => { this.speed = toSpeed(+speed.value); showSpeed(); });
       const gain = $('#gain');
       gain.value = this.gain;
       gain.addEventListener('input', () => { this.gain = +gain.value; });
@@ -234,6 +254,13 @@
         const aspect = Math.max(0.2, (v.width - 36) / Math.max(1, v.height - 36));
         this.resizeTank(Math.sqrt(area * aspect), Math.sqrt(area / aspect));
       });
+
+      // 2D zoom controls
+      const zoomBy = (f) => this.r2d.zoomAt(this.r2d.cssW / 2, this.r2d.cssH / 2, f);
+      $('#zoomIn').addEventListener('click', () => zoomBy(1.25));
+      $('#zoomOut').addEventListener('click', () => zoomBy(0.8));
+      $('#zoomFit').addEventListener('click', () => this.r2d.resetView());
+      this.r2d.onViewChange = (z) => { $('#zoomLabel').textContent = Math.round(z * 100) + '%'; };
 
       // Wave colours
       $('#peakColor').addEventListener('input', (e) => this.setColors(e.target.value, this.colors.trough));
@@ -277,6 +304,29 @@
       return best;
     }
 
+    /** Collapsible side panels and waveform panel (state remembered per browser). */
+    bindPanels() {
+      const panels = { tools: '#tools', inspector: '#inspector', scope: '#scopePanel' };
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem('rt.panels') || '{}'); } catch (e) { /* ignore */ }
+      const set = (name, collapsed) => {
+        const el = $(panels[name]);
+        el.classList.toggle('collapsed', collapsed);
+        const btn = el.querySelector('.collapse-btn');
+        btn.setAttribute('aria-expanded', String(!collapsed));
+        btn.title = (collapsed ? 'Show ' : 'Hide ') + btn.dataset.label;
+        saved[name] = collapsed;
+        try { localStorage.setItem('rt.panels', JSON.stringify(saved)); } catch (e) { /* ignore */ }
+        this.resize();
+      };
+      for (const name of Object.keys(panels)) {
+        const el = $(panels[name]);
+        el.querySelector('.collapse-btn').addEventListener('click', () => set(name, !el.classList.contains('collapsed')));
+        if (saved[name]) set(name, true);
+      }
+      this.togglePanel = (name) => set(name, !$(panels[name]).classList.contains('collapsed'));
+    }
+
     pickTankGrip(e) {
       if (this.tool !== 'select') return null;
       const r = e.currentTarget.getBoundingClientRect();
@@ -293,11 +343,28 @@
     bindCanvas() {
       const c = $('#c2d');
       c.addEventListener('contextmenu', (e) => e.preventDefault());
+      c.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const r = c.getBoundingClientRect();
+        // Pinch-zoom on trackpads arrives as ctrl+wheel with small deltas.
+        const k = e.ctrlKey ? 0.01 : 0.0015;
+        this.r2d.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * k));
+      }, { passive: false });
+      c.addEventListener('dblclick', (e) => {
+        const [gx, gy] = this.pointerGrid(e);
+        if (this.tool === 'select' && !this.pick(gx, gy)) this.r2d.resetView();
+      });
       c.addEventListener('pointerdown', (e) => {
         // Give keyboard shortcuts back to the tank (canvas is not focusable).
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
         const [gx, gy] = this.pointerGrid(e);
         c.setPointerCapture(e.pointerId);
+        if (e.button === 1) { // middle-drag pans in any mode
+          e.preventDefault();
+          this.drag = { mode: 'pan', x: e.clientX, y: e.clientY };
+          c.style.cursor = 'grabbing';
+          return;
+        }
         if (e.button === 2) {
           const o = this.pick(gx, gy);
           if (o) this.remove(o);
@@ -327,6 +394,10 @@
         const o = this.pick(gx, gy);
         this.select(o);
         if (o) this.drag = { mode: 'move', o, dx: gx - o.x, dy: gy - o.y };
+        else if (this.r2d.zoom > 1) { // drag empty water to pan when zoomed in
+          this.drag = { mode: 'pan', x: e.clientX, y: e.clientY };
+          c.style.cursor = 'grabbing';
+        }
       });
       c.addEventListener('pointermove', (e) => {
         const [gx, gy] = this.pointerGrid(e);
@@ -336,8 +407,14 @@
           this.r2d.hover = hov;
           if (this.tool === 'select') {
             const grip = this.pickTankGrip(e);
-            c.style.cursor = this.pickHandle(e) ? 'grab' : grip ? grip.cursor : hov ? 'move' : 'default';
+            c.style.cursor = this.pickHandle(e) ? 'grab' : grip ? grip.cursor : hov ? 'move' : this.r2d.zoom > 1 ? 'grab' : 'default';
           }
+          return;
+        }
+        if (d.mode === 'pan') {
+          this.r2d.panBy(e.clientX - d.x, e.clientY - d.y);
+          d.x = e.clientX;
+          d.y = e.clientY;
           return;
         }
         if (d.mode === 'tank') {
@@ -361,6 +438,8 @@
           const { W, H } = this.tankDrag;
           this.tankDrag = null;
           this.resizeTank(W, H);
+        } else if (this.drag && this.drag.mode === 'pan') {
+          c.style.cursor = this.tool === 'select' ? 'default' : 'crosshair';
         } else if (this.drag) this.inspector.build();
         this.drag = null;
       };
@@ -386,6 +465,12 @@
           const t = map[e.key.toLowerCase()];
           if (t && !e.ctrlKey && !e.metaKey) this.setTool(t);
         }
+        if (e.key === '0') this.r2d.resetView();
+        if (e.key === '=' || e.key === '+') this.r2d.zoomAt(this.r2d.cssW / 2, this.r2d.cssH / 2, 1.25);
+        if (e.key === '-') this.r2d.zoomAt(this.r2d.cssW / 2, this.r2d.cssH / 2, 0.8);
+        if (e.key === '[') this.togglePanel('tools');
+        if (e.key === ']') this.togglePanel('inspector');
+        if (e.key === '\\') this.togglePanel('scope');
         if (e.key === '1') this.setView('2d');
         if (e.key === '2') this.setView('3d');
         if (e.key === '3') this.setView('split');

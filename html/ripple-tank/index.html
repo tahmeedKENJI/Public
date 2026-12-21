@@ -25,7 +25,7 @@
     </div>
 
     <div class="group">
-      <label class="ctl">Speed <input type="range" id="speed" min="1" max="12" step="1"></label>
+      <label class="ctl" title="Playback speed as a fraction of real time">Speed <input type="range" id="speed" min="0" max="100" step="1"> <output id="speedLabel" class="speed-out">0.10×</output></label>
       <label class="ctl">Gain <input type="range" id="gain" min="0.3" max="10" step="0.1"></label>
       <label class="ctl">Edges
         <select id="edges">
@@ -38,7 +38,10 @@
   </header>
 
   <main>
-    <aside id="tools">
+    <aside id="tools" class="side">
+      <button class="collapse-btn" data-label="tools panel ( [ )" aria-controls="tools" aria-expanded="true">
+        <span class="chev">«</span><span class="rail-label">Tools</span>
+      </button>
       <h3>Edit</h3>
       <button class="tool on" data-tool="select" title="Select, move, resize, rotate (V)">↖ Select / move</button>
 
@@ -85,21 +88,31 @@
       <div class="hint">
         <p><b>Click</b> in the tank to place the active tool (hold <kbd>Shift</kbd> to keep placing).</p>
         <p><b>Drag</b> objects to move them; drag the white squares to resize and the cyan dot to rotate. Drag the grips on the tank's edges to resize the tank.</p>
-        <p><kbd>Del</kbd> or right-click deletes · <kbd>Q</kbd>/<kbd>E</kbd> rotate · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates · <kbd>Space</kbd> pauses.</p>
+        <p><b>Scroll</b> to zoom the tank; drag empty water (or middle-drag) to pan; <kbd>0</kbd> fits.</p>
+        <p><kbd>Del</kbd> or right-click deletes · <kbd>Q</kbd>/<kbd>E</kbd> rotate · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates · <kbd>Space</kbd> pauses · <kbd>[</kbd> <kbd>]</kbd> <kbd>\</kbd> hide panels.</p>
       </div>
     </aside>
 
     <section id="stage">
       <div id="views">
-        <div class="view" id="view2d"><canvas id="c2d"></canvas></div>
+        <div class="view" id="view2d">
+          <canvas id="c2d"></canvas>
+          <div class="zoom-ctl" title="Scroll to zoom · drag empty water to pan · double-click or 0 to fit">
+            <button id="zoomOut" aria-label="Zoom out">−</button>
+            <span id="zoomLabel">100%</span>
+            <button id="zoomIn" aria-label="Zoom in">+</button>
+            <button id="zoomFit">Fit</button>
+          </div>
+        </div>
         <div class="view hidden" id="view3d">
           <canvas id="c3d"></canvas>
-          <div class="overlay-hint">Drag to orbit · wheel to zoom · double-click to reset</div>
+          <div class="overlay-hint">Drag to orbit · right-drag or Shift+drag to pan · wheel to zoom · double-click to reset</div>
           <div class="no-gl-msg">3D view needs WebGL2, which this browser did not provide.</div>
         </div>
       </div>
       <div id="scopePanel">
         <div class="scope-head">
+          <button class="collapse-btn" data-label="waveforms ( \ )" aria-controls="scopeWrap" aria-expanded="true"><span class="chev">▾</span></button>
           <span>Waveforms</span>
           <span class="muted small">sources show their drive signal, receivers the surface height at their position</span>
           <label class="ctl">Span
@@ -117,7 +130,10 @@
       </div>
     </section>
 
-    <aside id="inspector">
+    <aside id="inspector" class="side">
+      <button class="collapse-btn" data-label="properties panel ( ] )" aria-controls="inspector" aria-expanded="true">
+        <span class="chev">»</span><span class="rail-label">Properties</span>
+      </button>
       <h3>Properties</h3>
       <div id="props"></div>
       <h3>Objects</h3>

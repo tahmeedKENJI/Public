@@ -21,6 +21,10 @@ RT.const = {
   HISTORY: 4096,     // waveform samples kept per trace
   N_MIN: 0.75,       // refractive index range (lower bound keeps the solver stable)
   N_MAX: 3,
+  SPEED_MIN: 0.01,         // playback speed range, fraction of real time
+  SPEED_MAX: 1,
+  MAX_STEPS_PER_FRAME: 20, // cap so large tanks slow down instead of freezing
+  STEP_BUTTON_STEPS: 10,   // solver steps per press of "Step"
   PEAK_COLOR: '#00ffff',   // default display colours
   TROUGH_COLOR: '#000000',
 };

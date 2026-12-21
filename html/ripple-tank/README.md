@@ -20,7 +20,9 @@ python3 -m http.server -d html/ripple-tank 8000
 | Receivers | Probes that record the surface height at their position. |
 | Waveforms | A scrolling scope at the bottom with one lane per source (drive signal) and per receiver (measured signal), each autoscaled and showing its peak value. |
 | Obstacles | Shapes: **line, parabola, box, circle, lens**. Materials: **reflective** (hard wall), **opaque** (absorbing) and **refractive** (index *n* slows the wave by 1/*n*). |
-| Views | **2D top** (orthographic), **3D** (WebGL2 height field: drag to orbit, wheel to zoom, double-click to reset) and **Split**. |
+| Views | **2D top** (orthographic; scroll to zoom about the cursor, drag empty water or middle-drag to pan, double-click / <kbd>0</kbd> / **Fit** to reset), **3D** (WebGL2 height field: drag to orbit, right-drag / middle-drag / Shift+drag to pan, wheel to zoom, double-click to reset) and **Split**. |
+| Playback | **Speed** is a fraction of real time, from 0.01× to 1×, and starts at 0.10×. It doesn't depend on the display's refresh rate. **Step** advances 10 solver steps. |
+| Layout | The tools panel, properties panel and waveform panel each collapse (chevron buttons, or <kbd>[</kbd> <kbd>]</kbd> <kbd>\</kbd>). The browser remembers which are collapsed. |
 | Colours | Pickers for the peak and trough colours (cyan / black by default). Flat water is shown halfway between the two. Both views use them. |
 | Tank | Type the width and height (mm), drag the grips on the tank's right or bottom edge in the 2D view, or **Fit to view**, which matches the view's shape and keeps the area. The water in the overlapping region is kept, and objects outside are pulled back in. Edges are absorbing (open water) or reflective. |
 | Presets | Double slit, two-source interference, plane-wave refraction (Snell's law), parabolic headlight, lens focusing, parabolic mirror, steered phased array, obstacle sandbox. Each preset sets its own tank size. |
@@ -32,7 +34,7 @@ Any number of sources and receivers can be added.
 - Pick a tool on the left and click in the tank to place it. Hold <kbd>Shift</kbd> to place several.
 - In Select mode, drag an object to move it. Drag the white squares to resize, the cyan dot to rotate.
 - The Properties panel edits every parameter of the selected object. Each slider has a number box: valid values apply as you type, and out-of-range values are clamped when you press Enter. Size limits scale with the tank.
-- <kbd>Del</kbd> or right-click deletes, <kbd>Q</kbd>/<kbd>E</kbd> rotate, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>Space</kbd> pauses, <kbd>Esc</kbd> deselects, and <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> switch views.
+- <kbd>Del</kbd> or right-click deletes, <kbd>Q</kbd>/<kbd>E</kbd> rotate, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>Space</kbd> pauses, <kbd>Esc</kbd> deselects, and <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> switch views. <kbd>+</kbd>/<kbd>-</kbd>/<kbd>0</kbd> zoom the 2D view, and <kbd>[</kbd> <kbd>]</kbd> <kbd>\</kbd> toggle the panels.
 - Tool shortcuts: <kbd>V</kbd> select, <kbd>P</kbd> point, <kbd>W</kbd> line source, <kbd>A</kbd> array, <kbd>H</kbd> headlight, <kbd>R</kbd> receiver, <kbd>L</kbd> line, <kbd>B</kbd> parabola, <kbd>X</kbd> box, <kbd>C</kbd> circle, <kbd>N</kbd> lens.
 
 ## Physics
@@ -78,7 +80,7 @@ what lets the page run from `file://`.
 
 ## Prototype limitations / next steps
 
-- The solver runs on the CPU, and its cost grows with tank area: about 0.75 ms per step at 400 × 250 and 6 ms at 1000 × 800 (around 35–40 fps at the default speed). A GPU solver, or a coarser cell size for big tanks, would lift that.
+- The solver runs on the CPU, and its cost grows with tank area: about 0.75 ms per step at 400 × 250 and 6 ms at 1000 × 800 (the solver is capped at 20 steps per frame, so big tanks at high speed slow down instead of freezing). A GPU solver, or a coarser cell size for big tanks, would lift that.
 - Long waves (below about 10 Hz) are partly reflected by the 30 mm absorbing edge.
 - The numerical dispersion of the 5-point stencil slows short waves. Keep the wavelength above about 8 cells (≤ 40 Hz in open water, less inside high-index media).
 - Linear arrays radiate both forward and backward, because there is no baffle.
