@@ -16,7 +16,7 @@ python3 -m http.server -d html/ripple-tank 8000
 
 | Area | What you get |
 |---|---|
-| Sources | **Point**; **line source**, which gives parallel (plane) wavefronts from one side or both, over a custom length or the whole tank; **linear array** (length, element count, beam steering); and **parabolic headlight** (a point source at the focus of a reflective parabola). Each source has frequency, amplitude, phase, and either a continuous sine or a repeating pulse. |
+| Sources | **Point**; **line source**, which gives parallel (plane) wavefronts from one side or both, over a custom length or the whole tank; **linear array** (length, element count, beam steering); and **parabolic headlight** (a point source at the focus of a reflective parabola). Each source has frequency, amplitude, phase, and either a continuous sine or a repeating pulse. Any source can also carry up to 8 extra **tones (FDM)**, each with its own frequency, amplitude and phase; it sends their sum (pulses become multi-tone bursts). |
 | Receivers | **Receiver**: a probe that records the surface height at its position. **Receiver array**: a line of 2–64 elements, edited like the source array (length, element count, rotation). Its scope lane shows every element as **stacked traces** (wiggle plot) or as an **image** (element × time, in the wave colours), which shows wavefront tilt and interference fringes at a glance. |
 | Waveforms | A scrolling scope at the bottom with one lane per source (drive signal) and per receiver (measured signal), each showing its peak and current range. **Span** sets the time window. **Range** sets the vertical scale of receiver lanes: *auto, each lane*, *auto, shared* (one scale across all receivers, so amplitudes compare directly) or *fixed ±value* (values outside are clipped). Source lanes always auto-scale. Drag the panel's top edge to resize it. |
 | Obstacles | Shapes: **line, parabola, box, circle, lens**. Materials: **reflective** (hard wall), **opaque** (absorbing) and **refractive** (index *n* slows the wave by 1/*n*). |
@@ -26,7 +26,7 @@ python3 -m http.server -d html/ripple-tank 8000
 | Themes | **Midnight** (the original dark / cyan look) and **White & Red**: black ink on white panels, one red, square controls, sentence-case labels in Schibsted Grotesk, text at 4.5:1 contrast or better and nothing under 12 px. Pick one under *Appearance*; the browser remembers it. Each theme sets its own wave colours. |
 | Colours | Three pickers: **Peak**, **Flat** (still water) and **Trough**. The defaults are cyan / teal / black in Midnight and red / paper-white / ink in White & Red. |
 | Tank | Type the width and height (mm), drag the grips on the tank's right or bottom edge in the 2D view, or **Fit to view**, which matches the view's shape and keeps the area. The water in the overlapping region is kept, and objects outside are pulled back in. Edges are absorbing (open water) or reflective. |
-| Presets | Double slit, two-source interference, plane-wave refraction (Snell's law), parabolic headlight, lens focusing, parabolic mirror, steered phased array, obstacle sandbox. Each preset sets its own tank size. |
+| Presets | Double slit, multi-tone (FDM) double slit, two-source interference, plane-wave refraction (Snell's law), parabolic headlight, lens focusing, parabolic mirror, steered phased array, obstacle sandbox. Each preset sets its own tank size. |
 
 Any number of sources and receivers can be added.
 
@@ -50,6 +50,7 @@ solved with an explicit leapfrog finite-difference scheme on a 1 mm grid:
 - The **absorbing edge** is a 30-cell sponge layer with quadratic damping.
 - Sources are soft (additive) Gaussian forcing, so they do not scatter waves. A linear array steers with per-element time delays, so steering also works for pulses.
 - A one-sided **line source** is a pair of driven strips a quarter wavelength apart. The rear strip is inverted and delayed by its travel time, so the two cancel toward the back (≈ 4% leakage at 15 Hz, < 2% above 20 Hz) and add toward the front. The drive is scaled by frequency, so the plane wave stays at about 0.8 × amplitude across the range. A custom-length line has soft ends to reduce edge diffraction.
+- With several tones, a line source gets its own strip pair and frequency-scaled drive for each tone. A single quarter-wave spacing would cancel the forward wave at twice its frequency. Checked: a 15 + 30 Hz line gives exactly the sum of the two single-tone lines, and backward leakage stays at about 4% or less.
 - The display compresses the amplitude with `tanh`, so faint diffracted waves stay visible next to a strong source. The **Gain** slider sets how hard it compresses.
 
 ## Layout

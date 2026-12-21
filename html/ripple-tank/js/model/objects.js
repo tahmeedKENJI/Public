@@ -25,7 +25,10 @@
     refractive: { id: 3, label: 'Refractive' },
   };
 
-  const SOURCE_DEFAULTS = { freq: 15, amp: 1, phase: 0, wave: 'sine', repeat: 1 };
+  // freq / amp / phase are the main tone; `tones` holds any extra tones
+  // ({ freq, amp, phase }) for frequency-division multiplexing (FDM).
+  const SOURCE_DEFAULTS = { freq: 15, amp: 1, phase: 0, wave: 'sine', repeat: 1, tones: [] };
+  const MAX_TONES = 8; // extra tones per source
 
   const TYPES = {
     point: { kind: 'source', label: 'Point source', defaults: () => ({ ...SOURCE_DEFAULTS }) },
@@ -107,6 +110,8 @@
     }
     Object.assign(o, opts);
     if (opts.angleDeg !== undefined) { o.angle = RT.rad(opts.angleDeg); delete o.angleDeg; }
+    // Each source owns its tone list (the defaults object is shared).
+    if (T.kind === 'source') o.tones = (o.tones || []).map((tn) => ({ ...tn }));
     return o;
   }
 
@@ -124,23 +129,50 @@
    * absolute time so equal-frequency sources stay mutually coherent; the
    * envelope uses the time since the source was switched on.
    */
-  function signal(src, t) {
+  /** All tones of a source: the main one first, then the extra (FDM) tones. */
+  function tonesOf(src) {
+    const list = [{ freq: src.freq, amp: src.amp, phase: src.phase }];
+    if (src.tones) for (const tn of src.tones) list.push(tn);
+    return list;
+  }
+
+  /**
+   * Drive signal of a source at sim time t (seconds): the sum of its tones,
+   * or only tone `only` (0 = main) when given. Every tone shares one
+   * envelope, so the per-tone parts add up to the whole.
+   */
+  function signal(src, t, only = -1) {
     const ts = t - src.start;
-    if (ts < 0 || src.amp === 0) return 0;
-    const f = src.freq;
-    const w = 2 * Math.PI * f;
+    if (ts < 0) return 0;
+    const list = tonesOf(src);
+    let fmin = Infinity;
+    for (const tn of list) if (tn.freq > 0 && tn.freq < fmin) fmin = tn.freq;
+    if (!Number.isFinite(fmin)) return 0;
+    let sum = 0;
     if (src.wave === 'pulse') {
-      const period = Math.max(src.repeat, 0.05);
-      const tp = ts % period;
-      const tc = 1.5 / f;
-      const sg = 0.55 / f;
-      const z = (tp - tc) / sg;
-      const g = Math.exp(-z * z);
-      return src.amp * g * Math.sin(w * (tp - tc));
+      // A Gaussian burst per tone, all centred together; widths scale with 1/f.
+      const tp = ts % Math.max(src.repeat, 0.05);
+      const tc = 1.5 / fmin;
+      for (let i = 0; i < list.length; i++) {
+        if (only >= 0 && i !== only) continue;
+        const { freq, amp, phase } = list[i];
+        if (!amp || !(freq > 0)) continue;
+        const z = ((tp - tc) * freq) / 0.55;
+        sum += amp * Math.exp(-z * z) * Math.sin(2 * Math.PI * freq * (tp - tc) + RT.rad(phase));
+      }
+      return sum;
     }
-    const r = Math.min(1, (ts * f) / 2); // ramp in over two periods
+    // Continuous: ramp in over two periods of the lowest tone. The carrier
+    // uses absolute time so equal-frequency sources stay mutually coherent.
+    const r = Math.min(1, (ts * fmin) / 2);
     const env = r * r * (3 - 2 * r);
-    return src.amp * env * Math.sin(w * t + RT.rad(src.phase));
+    for (let i = 0; i < list.length; i++) {
+      if (only >= 0 && i !== only) continue;
+      const { freq, amp, phase } = list[i];
+      if (!amp || !(freq > 0)) continue;
+      sum += amp * Math.sin(2 * Math.PI * freq * t + RT.rad(phase));
+    }
+    return env * sum;
   }
 
   // --------------------------------------------------------------- geometry
@@ -337,19 +369,25 @@
           els.push({ ...blob(sim, wx, wy), src: o, delay: delays[k] - dmin, gain });
         });
       } else if (o.type === 'linesrc') {
+        // Each tone gets its own strips: the drive is scaled by its own
+        // frequency, and a one-sided line needs a quarter-wave spacing per
+        // tone (one spacing would cancel the forward wave at twice its frequency).
         const L = spanLength(o);
-        const g = LINE_GAIN * (o.freq / 15);
-        if (o.emit === 'both') {
-          els.push({ ...strip(sim, o, 0, L), src: o, delay: 0, gain: g * 1.7 });
-        } else {
-          // One-sided plane wave: a second strip a quarter wavelength behind,
-          // driven inverted and delayed by its travel time. Toward -x the two
-          // arrive in antiphase and cancel; toward +x they add (for any
-          // waveform the forward wave is s(t) - s(t - 2d/c)).
-          const d = K.C_CELLS / o.freq / 4;
-          els.push({ ...strip(sim, o, 0, L), src: o, delay: 0, gain: g });
-          els.push({ ...strip(sim, o, -d, L), src: o, delay: d / K.C_CELLS, gain: -g });
-        }
+        const front = strip(sim, o, 0, L);
+        tonesOf(o).forEach((tn, i) => {
+          if (!tn.amp || !(tn.freq > 0)) return;
+          const g = LINE_GAIN * (tn.freq / 15);
+          if (o.emit === 'both') {
+            els.push({ ...front, src: o, delay: 0, gain: g * 1.7, tone: i });
+          } else {
+            // One-sided plane wave: a second strip a quarter wavelength behind,
+            // driven inverted and delayed by its travel time. Toward -x the two
+            // arrive in antiphase and cancel; toward +x they add.
+            const d = K.C_CELLS / tn.freq / 4;
+            els.push({ ...front, src: o, delay: 0, gain: g, tone: i });
+            els.push({ ...strip(sim, o, -d, L), src: o, delay: d / K.C_CELLS, gain: -g, tone: i });
+          }
+        });
       }
     }
     sim.elements = els;
@@ -463,7 +501,7 @@
       f.push({ key: 'repeat', label: 'Pulse every', unit: 's', min: 0.1, max: 3, step: 0.05, showIf: (o) => o.wave === 'pulse' });
     }
     if (o.type === 'linesrc') {
-      f.push({ key: 'emit', label: 'Emits', options: [['forward', 'One side (parallel wavefront)'], ['both', 'Both sides']] });
+      f.push({ key: 'emit', label: 'Emits', options: [['forward', 'One side (plane wave)'], ['both', 'Both sides']] });
       f.push({ key: 'span', label: 'Span', options: [['custom', 'Custom length'], ['full', 'Whole tank']] });
       f.push({ key: 'length', label: 'Length', unit: 'mm', min: 4, max: big, step: 1, showIf: (o) => o.span !== 'full' });
     }
@@ -518,6 +556,8 @@
   RT.MATERIALS = MATERIALS;
   RT.TYPES = TYPES;
   RT.signal = signal;
+  RT.tonesOf = tonesOf;
+  RT.MAX_TONES = MAX_TONES;
   RT.objects = {
     create, clone, resetCounters, toLocal, toWorld, lensGeom, parabolaDepth,
     insideLocal, boundRadius, rasterize, buildElements, handles, hit, schema,

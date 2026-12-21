@@ -154,7 +154,7 @@
       const els = this.elements;
       for (let e = 0; e < els.length; e++) {
         const el = els[e];
-        const v = RT.signal(el.src, t - el.delay) * el.gain;
+        const v = RT.signal(el.src, t - el.delay, el.tone ?? -1) * el.gain;
         if (v === 0) continue;
         const cells = el.cells;
         const w = el.w;

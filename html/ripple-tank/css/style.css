@@ -476,3 +476,20 @@ body[data-theme='ivory'] .zoom-ctl { font-size: 12.5px; }
 .scope-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 3; }
 .scope-grip:hover, .scope-grip.dragging { background: linear-gradient(transparent 3px, var(--accent) 3px, var(--accent) 5px, transparent 5px); }
 #scopePanel.collapsed .scope-grip { display: none; }
+
+/* Extra tones (FDM) editor */
+.tones { margin: 10px 0 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tones-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-weight: 600; }
+.tones-head button { padding: 3px 9px; font-size: 12px; }
+.tones-head button:disabled { opacity: 0.45; cursor: default; }
+.tone-row { display: grid; grid-template-columns: 16px 1fr 20px 1fr 1fr 12px 22px; align-items: center; gap: 4px; margin: 3px 0; }
+.tone-row .unit { font-size: 11px; color: var(--muted); }
+.tone-n { color: var(--muted); font-size: 11px; text-align: center; }
+.tone-cols span { font-size: 11px; }
+.tone-row .x { padding: 0; border: none; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; }
+.tone-row .x:hover { color: var(--danger); }
+.tone-note { margin: 4px 0 0; line-height: 1.4; }
+body[data-theme='ivory'] .tone-row .unit,
+body[data-theme='ivory'] .tone-n,
+body[data-theme='ivory'] .tone-cols span { font-size: 12px; }
+body[data-theme='ivory'] .tones-head button { font-size: 12.5px; }

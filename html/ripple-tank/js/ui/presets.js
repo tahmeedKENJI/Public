@@ -93,6 +93,20 @@
         C('receiver', 350, H / 2 + 60),
       ],
     },
+    fdm: {
+      label: 'Multi-tone (FDM)',
+      tank: [400, 250],
+      build: (W, H) => [
+        // One plane wave carrying three tones through a double slit: each tone
+        // makes its own fringe spacing; the receiver array shows the mix.
+        C('linesrc', 60, H / 2, { span: 'full', freq: 12, amp: 0.8, tones: [{ freq: 20, amp: 0.6, phase: 0 }, { freq: 30, amp: 0.4, phase: 0 }] }),
+        C('line', 140, (H / 2 - 18 - 5 - 20) / 2, { length: H / 2 - 18 - 5 + 20, thickness: 4, angleDeg: 90 }),
+        C('line', 140, H / 2, { length: 26, thickness: 4, angleDeg: 90 }),
+        C('line', 140, (H / 2 + 18 + 5 + H + 20) / 2, { length: H / 2 - 18 - 5 + 20, thickness: 4, angleDeg: 90 }),
+        C('receiver', 300, H / 2),
+        C('rxarray', 330, H / 2, { length: 180, elements: 24, display: 'image' }),
+      ],
+    },
     empty: { label: 'Empty tank (keep size)', build: () => [] },
   };
 })();
