@@ -133,17 +133,20 @@
       try { localStorage.setItem('rt.theme', RT.themeName); } catch (e) { /* ignore */ }
       $('#theme').value = RT.themeName;
       O.recolor(this.objects);
-      this.setColors(RT.theme.wave.peak, RT.theme.wave.trough);
+      this.setColors({ ...RT.theme.wave });
       this.inspector.build();
       this.inspector.buildList();
       this.resize(); // fonts and paddings may change panel sizes
     }
 
-    setColors(peak, trough) {
-      this.colors = { peak, trough };
+    /** Wave colours { peak, flat, trough }; any subset, the rest are kept. */
+    setColors(c) {
+      this.colors = { ...this.colors, ...c };
+      const { peak, flat, trough } = this.colors;
       $('#peakColor').value = peak;
+      $('#flatColor').value = flat;
       $('#troughColor').value = trough;
-      this.r2d.setColors(peak, trough);
+      this.r2d.setColors(peak, trough, flat);
     }
 
     loadPreset(name) {
@@ -278,16 +281,17 @@
       this.r2d.onViewChange = (z) => { $('#zoomLabel').textContent = Math.round(z * 100) + '%'; };
 
       // Wave colours
-      $('#peakColor').addEventListener('input', (e) => this.setColors(e.target.value, this.colors.trough));
-      $('#troughColor').addEventListener('input', (e) => this.setColors(this.colors.peak, e.target.value));
-      $('#colorReset').addEventListener('click', () => this.setColors(RT.theme.wave.peak, RT.theme.wave.trough));
+      $('#peakColor').addEventListener('input', (e) => this.setColors({ peak: e.target.value }));
+      $('#flatColor').addEventListener('input', (e) => this.setColors({ flat: e.target.value }));
+      $('#troughColor').addEventListener('input', (e) => this.setColors({ trough: e.target.value }));
+      $('#colorReset').addEventListener('click', () => this.setColors({ ...RT.theme.wave }));
 
       // Theme
       const themeSel = $('#theme');
       themeSel.innerHTML = Object.entries(RT.themes).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
       themeSel.value = RT.themeName;
       themeSel.addEventListener('change', () => this.setTheme(themeSel.value));
-      this.setColors(this.colors.peak, this.colors.trough);
+      this.setColors(this.colors);
 
       const preset = $('#preset');
       preset.innerHTML = '<option value="">Load preset…</option>' +

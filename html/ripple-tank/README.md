@@ -23,8 +23,8 @@ python3 -m http.server -d html/ripple-tank 8000
 | Views | **2D top** (orthographic; scroll to zoom about the cursor, drag empty water or middle-drag to pan, double-click / <kbd>0</kbd> / **Fit** to reset), **3D** (WebGL2 height field: drag to orbit, right-drag / middle-drag / Shift+drag to pan, wheel to zoom, double-click to reset) and **Split**. |
 | Playback | **Speed** is a fraction of real time, from 0.01× to 1×, and starts at 0.10×. It doesn't depend on the display's refresh rate. **Step** advances 10 solver steps. |
 | Layout | The tools panel, properties panel and waveform panel each collapse (chevron buttons, or <kbd>[</kbd> <kbd>]</kbd> <kbd>\</kbd>). The browser remembers which are collapsed. |
-| Themes | **Midnight** (the original dark / cyan look) and **Ivory & Crimson** (warm whites, a crimson accent, square hairline controls and a serif wordmark). Pick one under *Appearance*; the browser remembers it. Each theme sets its own wave colours. |
-| Colours | Pickers for the peak and trough colours (cyan / black in Midnight, crimson / ivory in Ivory & Crimson). Flat water is shown halfway between the two. Both views use them. |
+| Themes | **Midnight** (the original dark / cyan look) and **White & Red**: black ink on white panels, one red, square controls, sentence-case labels in Schibsted Grotesk, text at 4.5:1 contrast or better and nothing under 12 px. Pick one under *Appearance*; the browser remembers it. Each theme sets its own wave colours. |
+| Colours | Three pickers: **Peak**, **Flat** (still water) and **Trough**. The defaults are cyan / teal / black in Midnight and red / paper-white / ink in White & Red. |
 | Tank | Type the width and height (mm), drag the grips on the tank's right or bottom edge in the 2D view, or **Fit to view**, which matches the view's shape and keeps the area. The water in the overlapping region is kept, and objects outside are pulled back in. Edges are absorbing (open water) or reflective. |
 | Presets | Double slit, two-source interference, plane-wave refraction (Snell's law), parabolic headlight, lens focusing, parabolic mirror, steered phased array, obstacle sandbox. Each preset sets its own tank size. |
 
@@ -57,7 +57,8 @@ solved with an explicit leapfrog finite-difference scheme on a 1 mm grid:
 ```
 html/ripple-tank/
 ├── index.html            page shell and script order
-├── css/style.css
+├── css/style.css     both themes (Midnight on :root, White & Red on body[data-theme='ivory'])
+├── fonts/            Schibsted Grotesk (latin subset, SIL Open Font License: fonts/OFL.txt)
 └── js/
     ├── core/
     │   ├── constants.js  namespace (RT), grid and physical constants

@@ -36,6 +36,7 @@
   uniform vec3 u_eye;
   uniform vec3 u_peak;
   uniform vec3 u_trough;
+  uniform vec3 u_flat;
   uniform vec3 u_wall;
   uniform vec3 u_opaque;
   uniform vec3 u_refr;
@@ -50,7 +51,7 @@
     float diff = max(dot(n, L), 0.0);
     float spec = pow(max(dot(n, normalize(L + V)), 0.0), 48.0);
     float t = 0.5 + 0.5 * v_val;
-    vec3 base = mix(u_trough, u_peak, t);   // trough -> peak colour
+    vec3 base = t < 0.5 ? mix(u_trough, u_flat, t * 2.0) : mix(u_flat, u_peak, t * 2.0 - 1.0);
     float specK = u_spec;
     if (v_mat > 0.5 && v_mat < 1.5) { base = u_wall; specK = 0.15; }
     else if (v_mat > 1.5 && v_mat < 2.5) { base = u_opaque; specK = 0.05; }
@@ -155,6 +156,7 @@
         eye: gl.getUniformLocation(this.prog, 'u_eye'),
         peak: gl.getUniformLocation(this.prog, 'u_peak'),
         trough: gl.getUniformLocation(this.prog, 'u_trough'),
+        flat: gl.getUniformLocation(this.prog, 'u_flat'),
         wall: gl.getUniformLocation(this.prog, 'u_wall'),
         opaque: gl.getUniformLocation(this.prog, 'u_opaque'),
         refr: gl.getUniformLocation(this.prog, 'u_refr'),
@@ -309,6 +311,7 @@
       gl.uniform2f(this.u.half, sim.W / 2, sim.H / 2);
       gl.uniform3fv(this.u.peak, hexToRgb(app.colors.peak));
       gl.uniform3fv(this.u.trough, hexToRgb(app.colors.trough));
+      gl.uniform3fv(this.u.flat, hexToRgb(app.colors.flat));
       gl.uniform3fv(this.u.wall, TG.wall);
       gl.uniform3fv(this.u.opaque, TG.opaque);
       gl.uniform3fv(this.u.refr, TG.refr);

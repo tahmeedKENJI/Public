@@ -19,13 +19,15 @@
     return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
   };
 
-  function buildLut(peakHex, troughHex) {
-    const p = RT.hexToRgb(peakHex), q = RT.hexToRgb(troughHex);
+  /** Three-stop map: trough -> flat (still water) -> peak. */
+  function buildLut(peakHex, troughHex, flatHex) {
+    const p = RT.hexToRgb(peakHex), q = RT.hexToRgb(troughHex), f = RT.hexToRgb(flatHex);
     const lut = new Uint32Array(LUT_SIZE);
     for (let k = 0; k < LUT_SIZE; k++) {
       const v = ((k + 0.5) / LUT_SIZE) * 2 * LUT_RANGE - LUT_RANGE;
       const t = 0.5 + 0.5 * Math.tanh(v);
-      const c = [0, 1, 2].map((j) => Math.round(q[j] + (p[j] - q[j]) * t));
+      const [a, b, u] = t < 0.5 ? [q, f, t * 2] : [f, p, t * 2 - 1];
+      const c = [0, 1, 2].map((j) => Math.round(a[j] + (b[j] - a[j]) * u));
       lut[k] = (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]; // ABGR (little-endian RGBA)
     }
     return lut;
@@ -38,7 +40,7 @@
       this.ctx = canvas.getContext('2d');
       this.off = document.createElement('canvas');
       this.offCtx = this.off.getContext('2d');
-      this.setColors(RT.theme.wave.peak, RT.theme.wave.trough);
+      this.setColors(RT.theme.wave.peak, RT.theme.wave.trough, RT.theme.wave.flat);
       this.scale = 1;
       this.ox = 0;
       this.oy = 0;
@@ -50,8 +52,8 @@
       this.hover = null;
     }
 
-    setColors(peak, trough) {
-      this.lut = buildLut(peak, trough);
+    setColors(peak, trough, flat) {
+      this.lut = buildLut(peak, trough, flat);
     }
 
     /** Match the offscreen field image to the current grid size. */
@@ -425,7 +427,7 @@
     label(text, x, y, color) {
       const ctx = this.ctx;
       ctx.font = TC().font;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = TC().haloWidth || 3;
       ctx.lineJoin = 'round';
       ctx.strokeStyle = TC().halo;
       ctx.strokeText(text, x, y);
