@@ -21,6 +21,8 @@
       this.scopeRange = 'auto'; // receivers' vertical range: 'auto' (each lane), 'shared' or 'fixed'
       this.scopeFixed = 0.5;    // ± value used when the range is fixed
       this.view = '2d';
+      // Gridlines (spacing mm, opacity 0..1) and snapping of the pivot / rotation.
+      this.grid = { step: 10, opacity: 0.25, snap: false, snapRot: false, rotStep: 15 };
       const saved = this.readSaved();
       if (saved) this.applySavedSettings(saved);
       let savedTheme = 'midnight';
@@ -78,8 +80,8 @@
 
     duplicate(o) {
       const c = O.clone(o);
-      c.x = RT.clamp(c.x + 15, 0, this.sim.W - 1);
-      c.y = RT.clamp(c.y + 15, 0, this.sim.H - 1);
+      c.x = this.snapPos(c.x + 15, this.sim.W - 1);
+      c.y = this.snapPos(c.y + 15, this.sim.H - 1);
       this.add(c);
       this.select(c);
     }
@@ -185,7 +187,7 @@
         names: O.exportCounters(),
         speed: this.speed, gain: this.gain, edges: this.sim.edges,
         scopeSpan: this.scopeSpan, scopeRange: this.scopeRange, scopeFixed: this.scopeFixed,
-        colors: this.colors, view: this.view, running: this.running,
+        colors: this.colors, view: this.view, running: this.running, grid: this.grid,
       });
     }
 
@@ -211,6 +213,32 @@
       if (['auto', 'shared', 'fixed'].includes(s.scopeRange)) this.scopeRange = s.scopeRange;
       if (Number.isFinite(s.scopeFixed) && s.scopeFixed > 0) this.scopeFixed = s.scopeFixed;
       if (s.edges === 'absorb' || s.edges === 'reflect') this.sim.edges = s.edges;
+      const g = s.grid || {};
+      this.grid = {
+        step: num(g.step, 2, 200, this.grid.step),
+        opacity: num(g.opacity, 0, 1, this.grid.opacity),
+        snap: g.snap === true,
+        snapRot: g.snapRot === true,
+        rotStep: num(g.rotStep, 0.5, 180, this.grid.rotStep),
+      };
+    }
+
+    // ------------------------------------------------------------ snapping
+
+    /** Snap a pivot coordinate to the grid (unless off or `free`), kept inside 0..max. */
+    snapPos(v, max, free = false) {
+      if (!this.grid.snap || free) return RT.clamp(v, 0, max);
+      const s = this.grid.step;
+      let r = Math.round(v / s) * s;
+      if (r > max) r -= s;
+      return RT.clamp(r, 0, max);
+    }
+
+    /** Snap an angle (radians) to the rotation interval, if that is on. */
+    snapAngle(a, free = false) {
+      if (!this.grid.snapRot || free) return a;
+      const s = RT.rad(this.grid.rotStep);
+      return Math.round(a / s) * s;
     }
 
     /** Rebuild the saved tank. Returns false if there is nothing usable. */
@@ -364,6 +392,30 @@
         this.resizeTank(Math.sqrt(area * aspect), Math.sqrt(area / aspect));
       });
 
+      // Grid: spacing, gridline opacity, snapping
+      const gridStep = $('#gridStep'), op = $('#gridOpacity'), opNum = $('#gridOpacityNum');
+      const snapMove = $('#snapMove'), snapRot = $('#snapRot'), rotStep = $('#rotStep');
+      const showGrid = () => {
+        gridStep.value = this.grid.step;
+        op.value = opNum.value = Math.round(this.grid.opacity * 100);
+        snapMove.checked = this.grid.snap;
+        snapRot.checked = this.grid.snapRot;
+        rotStep.value = this.grid.rotStep;
+        rotStep.disabled = !this.grid.snapRot;
+      };
+      showGrid();
+      const numBox = (box, lo, hi, set) => {
+        box.addEventListener('input', () => { const v = parseFloat(box.value); if (Number.isFinite(v) && v >= lo && v <= hi) set(v); });
+        box.addEventListener('change', () => { const v = parseFloat(box.value); if (Number.isFinite(v)) set(RT.clamp(v, lo, hi)); showGrid(); });
+        box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
+      };
+      numBox(gridStep, 2, 200, (v) => { this.grid.step = v; });
+      numBox(opNum, 0, 100, (v) => { this.grid.opacity = v / 100; op.value = v; });
+      numBox(rotStep, 0.5, 180, (v) => { this.grid.rotStep = v; });
+      op.addEventListener('input', () => { this.grid.opacity = +op.value / 100; opNum.value = op.value; });
+      snapMove.addEventListener('change', () => { this.grid.snap = snapMove.checked; showGrid(); });
+      snapRot.addEventListener('change', () => { this.grid.snapRot = snapRot.checked; showGrid(); });
+
       // 2D zoom controls
       const zoomBy = (f) => this.r2d.zoomAt(this.r2d.cssW / 2, this.r2d.cssH / 2, f);
       $('#zoomIn').addEventListener('click', () => zoomBy(1.25));
@@ -508,7 +560,7 @@
         if (this.tool !== 'select') {
           if (gx < 0 || gy < 0 || gx > this.sim.W || gy > this.sim.H) return;
           const opts = RT.TYPES[this.tool].kind === 'obstacle' ? { material: $('#material').value } : {};
-          const o = O.create(this.tool, gx, gy, opts);
+          const o = O.create(this.tool, this.snapPos(gx, this.sim.W - 1, e.altKey), this.snapPos(gy, this.sim.H - 1, e.altKey), opts);
           this.add(o);
           this.select(o);
           if (!e.shiftKey) this.setTool('select');
@@ -559,11 +611,13 @@
           return;
         }
         if (d.mode === 'move') {
-          d.o.x = RT.clamp(gx - d.dx, 0, this.sim.W - 1);
-          d.o.y = RT.clamp(gy - d.dy, 0, this.sim.H - 1);
+          d.o.x = this.snapPos(gx - d.dx, this.sim.W - 1, e.altKey);
+          d.o.y = this.snapPos(gy - d.dy, this.sim.H - 1, e.altKey);
         } else {
           const [lx, ly] = O.toLocal(d.o, gx, gy);
+          const a0 = d.o.angle;
           d.h.apply(d.o, lx, ly, gx, gy);
+          if (d.o.angle !== a0) d.o.angle = this.snapAngle(d.o.angle, e.altKey);
         }
         this.objectChanged(d.o);
         this.inspector.refresh();
@@ -592,7 +646,10 @@
         else if (e.key === 'Escape') { this.setTool('select'); this.select(null); }
         else if ((e.key === 'd' || e.key === 'D') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (this.selected) this.duplicate(this.selected); }
         else if ((e.key === 'q' || e.key === 'e') && this.selected && this.selected.type !== 'point' && this.selected.type !== 'receiver') {
-          this.selected.angle += RT.rad(e.key === 'e' ? 5 : -5);
+          const step = RT.rad(this.grid.snapRot ? this.grid.rotStep : 5);
+          let a = this.selected.angle + (e.key === 'e' ? step : -step);
+          a = Math.atan2(Math.sin(a), Math.cos(a)); // keep within ±180°
+          this.selected.angle = this.snapAngle(a);
           this.objectChanged(this.selected);
           this.inspector.refresh();
         } else {

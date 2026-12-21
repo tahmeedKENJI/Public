@@ -75,7 +75,7 @@
         input.addEventListener(evt, () => {
           let v = input.value;
           if (input.type === 'range') v = parseFloat(v);
-          if (key === 'angleDeg') o.angle = RT.rad(v);
+          if (key === 'angleDeg') o.angle = this.app.snapAngle(RT.rad(v)); // the slider follows rotation snap
           else o[key] = v;
           this.app.objectChanged(o);
           this.refresh();

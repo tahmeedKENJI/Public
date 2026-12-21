@@ -80,6 +80,19 @@
       <button id="tankFit" title="Reshape the tank to fill the 2D view (keeps its area)">Fit to view</button>
       <p class="muted small tip">Or drag the tank's right / bottom edge in the 2D view.</p>
 
+      <h3>Grid</h3>
+      <div class="grid-ctl">
+        <label class="grid-row"><span>Spacing</span>
+          <input type="number" id="gridStep" min="2" max="200" step="1" aria-label="Grid spacing in mm"><span class="unit">mm</span></label>
+        <label class="grid-row"><span>Opacity</span>
+          <input type="range" id="gridOpacity" min="0" max="100" step="1" aria-label="Gridline opacity">
+          <input type="number" id="gridOpacityNum" min="0" max="100" step="1" aria-label="Gridline opacity in percent"><span class="unit">%</span></label>
+        <label class="check"><input type="checkbox" id="snapMove"> Snap to grid</label>
+        <label class="check"><input type="checkbox" id="snapRot"> Snap rotation
+          <input type="number" id="rotStep" min="0.5" max="180" step="0.5" aria-label="Rotation snap interval in degrees"><span class="unit">°</span></label>
+        <p class="muted small tip">The pivot (marked on the selected object) snaps. Hold <kbd>Alt</kbd> while dragging to place freely.</p>
+      </div>
+
       <h3>Appearance</h3>
       <label class="mat">Theme
         <select id="theme" aria-label="Theme"></select>

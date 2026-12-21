@@ -161,6 +161,7 @@
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(this.off, this.ox, this.oy, W * s, H * s);
+      this.drawGrid();
 
       // Tank rim and the absorbing margin.
       ctx.strokeStyle = T.rim;
@@ -186,6 +187,46 @@
       this.drawScaleBar();
       if (app.tool === 'select') this.drawTankGrips();
       if (app.tankDrag) this.drawTankPreview(app.tankDrag);
+    }
+
+    /**
+     * Gridlines every grid.step mm from the tank's top-left corner, with a
+     * stronger line every fifth. Lines closer than 5 px are left out.
+     */
+    drawGrid() {
+      const g = this.app.grid;
+      if (!(g.opacity > 0)) return;
+      const { ctx, scale: s } = this;
+      const W = this.W, H = this.H;
+      const step = g.step;
+      if (step * 5 * s < 5) return;
+      const minor = step * s >= 5;
+      // Visible part of the tank only (matters when zoomed in).
+      const gx0 = Math.max(0, -this.ox / s), gx1 = Math.min(W, (this.cssW - this.ox) / s);
+      const gy0 = Math.max(0, -this.oy / s), gy1 = Math.min(H, (this.cssH - this.oy) / s);
+      const kx0 = Math.ceil(gx0 / step), kx1 = Math.floor(gx1 / step);
+      const ky0 = Math.ceil(gy0 / step), ky1 = Math.floor(gy1 / step);
+      const xa = this.ox + gx0 * s, xb = this.ox + gx1 * s, ya = this.oy + gy0 * s, yb = this.oy + gy1 * s;
+      ctx.save();
+      ctx.strokeStyle = TC().ink;
+      ctx.lineWidth = 1;
+      for (const major of [false, true]) {
+        if (!major && !minor) continue;
+        ctx.globalAlpha = major ? g.opacity : g.opacity * 0.5;
+        ctx.beginPath();
+        for (let k = kx0; k <= kx1; k++) {
+          if ((k % 5 === 0) !== major) continue;
+          const x = Math.round(this.ox + k * step * s) + 0.5;
+          ctx.moveTo(x, ya); ctx.lineTo(x, yb);
+        }
+        for (let k = ky0; k <= ky1; k++) {
+          if ((k % 5 === 0) !== major) continue;
+          const y = Math.round(this.oy + k * step * s) + 0.5;
+          ctx.moveTo(xa, y); ctx.lineTo(xb, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     /** Screen positions of the tank resize grips (right edge, bottom edge, corner). */
@@ -516,6 +557,22 @@
       const ctx = this.ctx;
       const T = TC();
       const [cx, cy] = this.toScreen(o.x, o.y);
+      // Pivot: the point that moves, snaps to the grid and is rotated about.
+      if (o.type !== 'point' && o.type !== 'receiver') {
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = T.markerHalo;
+        const cross = () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - 7, cy); ctx.lineTo(cx + 7, cy);
+          ctx.moveTo(cx, cy - 7); ctx.lineTo(cx, cy + 7);
+          ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2); ctx.stroke();
+        };
+        cross();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = T.accent;
+        cross();
+      }
       for (const h of this.handlePositions(o)) {
         if (h.rotate) {
           ctx.strokeStyle = T.accentLine;
