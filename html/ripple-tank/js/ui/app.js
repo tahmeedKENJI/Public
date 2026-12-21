@@ -18,6 +18,8 @@
       this.lastFrame = null;
       this.gain = 2.5;
       this.scopeSpan = 0.5;
+      this.scopeRange = 'auto'; // receivers' vertical range: 'auto' (each lane), 'shared' or 'fixed'
+      this.scopeFixed = 0.5;    // ± value used when the range is fixed
       this.view = '2d';
       let savedTheme = 'midnight';
       try { savedTheme = localStorage.getItem('rt.theme') || savedTheme; } catch (e) { /* ignore */ }
@@ -85,6 +87,7 @@
     objectChanged(o) {
       if (o.kind === 'obstacle' || o.type === 'headlight') this.mediumDirty = true;
       if (o.kind === 'source') this.elementsDirty = true;
+      if (o.type === 'rxarray') this.recorder.sync(this.objects); // element count may have changed
     }
 
     clearAll() {
@@ -254,6 +257,21 @@
       $('#span').addEventListener('change', (e) => { this.scopeSpan = +e.target.value; });
       $('#span').value = String(this.scopeSpan);
 
+      // Vertical range of receiver lanes
+      const range = $('#vrange'), fixedBox = $('#vfixed');
+      const syncRange = () => { fixedBox.disabled = this.scopeRange !== 'fixed'; };
+      range.value = this.scopeRange;
+      fixedBox.value = this.scopeFixed;
+      range.addEventListener('change', () => { this.scopeRange = range.value; syncRange(); range.blur(); });
+      const applyFixed = () => {
+        const v = parseFloat(fixedBox.value);
+        if (Number.isFinite(v) && v > 0) this.scopeFixed = v;
+      };
+      fixedBox.addEventListener('input', applyFixed);
+      fixedBox.addEventListener('change', () => { applyFixed(); fixedBox.value = this.scopeFixed; });
+      fixedBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') fixedBox.blur(); });
+      syncRange();
+
       // Tank size
       const applySize = () => this.resizeTank(+$('#tankW').value || this.sim.W, +$('#tankH').value || this.sim.H);
       for (const id of ['#tankW', '#tankH']) {
@@ -349,6 +367,25 @@
         el.querySelector('.collapse-btn').addEventListener('click', () => set(name, !el.classList.contains('collapsed')));
         if (saved[name]) set(name, true);
       }
+      // Waveform panel height: drag its top edge.
+      const scopePanel = $('#scopePanel'), grip = scopePanel.querySelector('.scope-grip');
+      const setScopeH = (h) => {
+        h = Math.round(RT.clamp(h, 90, Math.max(120, window.innerHeight * 0.75)));
+        scopePanel.style.height = h + 'px';
+        saved.scopeH = h;
+        try { localStorage.setItem('rt.panels', JSON.stringify(saved)); } catch (e) { /* ignore */ }
+        this.resize();
+      };
+      if (saved.scopeH) setScopeH(saved.scopeH);
+      grip.addEventListener('pointerdown', (e) => {
+        const y0 = e.clientY, h0 = scopePanel.getBoundingClientRect().height;
+        grip.setPointerCapture(e.pointerId);
+        grip.classList.add('dragging');
+        const move = (ev) => setScopeH(h0 - (ev.clientY - y0));
+        const up = () => { grip.classList.remove('dragging'); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', up);
+      });
       this.togglePanel = (name) => set(name, !$(panels[name]).classList.contains('collapsed'));
     }
 
@@ -486,7 +523,7 @@
           this.objectChanged(this.selected);
           this.inspector.refresh();
         } else {
-          const map = { v: 'select', p: 'point', w: 'linesrc', a: 'array', h: 'headlight', r: 'receiver', l: 'line', b: 'parabola', x: 'box', c: 'circle', n: 'lens' };
+          const map = { v: 'select', p: 'point', w: 'linesrc', a: 'array', h: 'headlight', r: 'receiver', y: 'rxarray', l: 'line', b: 'parabola', x: 'box', c: 'circle', n: 'lens' };
           const t = map[e.key.toLowerCase()];
           if (t && !e.ctrlKey && !e.metaKey) this.setTool(t);
         }

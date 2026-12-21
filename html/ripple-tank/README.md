@@ -17,8 +17,8 @@ python3 -m http.server -d html/ripple-tank 8000
 | Area | What you get |
 |---|---|
 | Sources | **Point**; **line source**, which gives parallel (plane) wavefronts from one side or both, over a custom length or the whole tank; **linear array** (length, element count, beam steering); and **parabolic headlight** (a point source at the focus of a reflective parabola). Each source has frequency, amplitude, phase, and either a continuous sine or a repeating pulse. |
-| Receivers | Probes that record the surface height at their position. |
-| Waveforms | A scrolling scope at the bottom with one lane per source (drive signal) and per receiver (measured signal), each autoscaled and showing its peak value. |
+| Receivers | **Receiver**: a probe that records the surface height at its position. **Receiver array**: a line of 2–64 elements, edited like the source array (length, element count, rotation). Its scope lane shows every element as **stacked traces** (wiggle plot) or as an **image** (element × time, in the wave colours), which shows wavefront tilt and interference fringes at a glance. |
+| Waveforms | A scrolling scope at the bottom with one lane per source (drive signal) and per receiver (measured signal), each showing its peak and current range. **Span** sets the time window. **Range** sets the vertical scale of receiver lanes: *auto, each lane*, *auto, shared* (one scale across all receivers, so amplitudes compare directly) or *fixed ±value* (values outside are clipped). Source lanes always auto-scale. Drag the panel's top edge to resize it. |
 | Obstacles | Shapes: **line, parabola, box, circle, lens**. Materials: **reflective** (hard wall), **opaque** (absorbing) and **refractive** (index *n* slows the wave by 1/*n*). |
 | Views | **2D top** (orthographic; scroll to zoom about the cursor, drag empty water or middle-drag to pan, double-click / <kbd>0</kbd> / **Fit** to reset), **3D** (WebGL2 height field: drag to orbit, right-drag / middle-drag / Shift+drag to pan, wheel to zoom, double-click to reset) and **Split**. |
 | Playback | **Speed** is a fraction of real time, from 0.01× to 1×, and starts at 0.10×. It doesn't depend on the display's refresh rate. **Step** advances 10 solver steps. |
@@ -36,7 +36,7 @@ Any number of sources and receivers can be added.
 - In Select mode, drag an object to move it. Drag the white squares to resize, the cyan dot to rotate.
 - The Properties panel edits every parameter of the selected object. Each slider has a number box: valid values apply as you type, and out-of-range values are clamped when you press Enter. Size limits scale with the tank.
 - <kbd>Del</kbd> or right-click deletes, <kbd>Q</kbd>/<kbd>E</kbd> rotate, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>Space</kbd> pauses, <kbd>Esc</kbd> deselects, and <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> switch views. <kbd>+</kbd>/<kbd>-</kbd>/<kbd>0</kbd> zoom the 2D view, and <kbd>[</kbd> <kbd>]</kbd> <kbd>\</kbd> toggle the panels.
-- Tool shortcuts: <kbd>V</kbd> select, <kbd>P</kbd> point, <kbd>W</kbd> line source, <kbd>A</kbd> array, <kbd>H</kbd> headlight, <kbd>R</kbd> receiver, <kbd>L</kbd> line, <kbd>B</kbd> parabola, <kbd>X</kbd> box, <kbd>C</kbd> circle, <kbd>N</kbd> lens.
+- Tool shortcuts: <kbd>V</kbd> select, <kbd>P</kbd> point, <kbd>W</kbd> line source, <kbd>A</kbd> array, <kbd>H</kbd> headlight, <kbd>R</kbd> receiver, <kbd>Y</kbd> receiver array, <kbd>L</kbd> line, <kbd>B</kbd> parabola, <kbd>X</kbd> box, <kbd>C</kbd> circle, <kbd>N</kbd> lens.
 
 ## Physics
 

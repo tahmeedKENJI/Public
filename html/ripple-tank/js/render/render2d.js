@@ -299,6 +299,37 @@
         return;
       }
 
+      if (o.type === 'rxarray') {
+        // Receiver array: a thin bar with a ring at every element; element 1 is marked.
+        const ctx = this.ctx;
+        const pts = O.elementPositions(o).map(([x, y]) => this.toScreen(x, y));
+        const [a, b] = [pts[0], pts[pts.length - 1]];
+        const r = Math.max(2, Math.min(4.5, (Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(1, pts.length - 1)) * 0.4));
+        ctx.lineCap = 'round';
+        for (const [w, col] of [[5, T.markerHalo], [2, o.color]]) {
+          ctx.lineWidth = w;
+          ctx.strokeStyle = col;
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+        ctx.lineCap = 'butt';
+        pts.forEach(([x, y], k) => {
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = k === 0 ? o.color : T.markerHalo;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = o.color;
+          ctx.stroke();
+        });
+        if (glow) {
+          ctx.strokeStyle = glow; ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        this.label(o.name, a[0] + 8, a[1] - 8, o.color);
+        return;
+      }
+
       if (o.kind === 'receiver') {
         const [sx, sy] = this.toScreen(o.x, o.y);
         const ctx = this.ctx;

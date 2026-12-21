@@ -45,6 +45,9 @@
       defaults: () => ({ ...SOURCE_DEFAULTS, focal: 10, aperture: 70, thickness: 3 }),
     },
     receiver: { kind: 'receiver', label: 'Receiver', defaults: () => ({}) },
+    // A line of receiver elements along the local y axis. display: how the
+    // scope shows it ('stacked' traces or an element x time 'image').
+    rxarray: { kind: 'receiver', label: 'Receiver array', defaults: () => ({ length: 120, elements: 16, display: 'stacked' }) },
     line: { kind: 'obstacle', label: 'Line', defaults: () => ({ length: 100, thickness: 3 }) },
     parabola: { kind: 'obstacle', label: 'Parabola', defaults: () => ({ focal: 25, aperture: 120, thickness: 3 }) },
     box: { kind: 'obstacle', label: 'Box', defaults: () => ({ w: 60, h: 40 }) },
@@ -60,6 +63,14 @@
   // Current tank size (cells). Full-span line sources and inspector limits depend on it.
   const tank = { W: K.W, H: K.H };
   function setTank(W, H) { tank.W = W; tank.H = H; }
+
+  /** World positions of a receiver array's elements, first to last along local +y. */
+  function elementPositions(o) {
+    const N = Math.max(1, Math.round(o.elements));
+    const out = [];
+    for (let k = 0; k < N; k++) out.push(toWorld(o, 0, N === 1 ? 0 : -o.length / 2 + (o.length * k) / (N - 1)));
+    return out;
+  }
 
   /** Effective length of a line source or array. */
   function spanLength(o) {
@@ -202,6 +213,7 @@
       case 'lens': return Math.hypot(o.aperture, o.thickness) / 2;
       case 'array': return o.length / 2;
       case 'linesrc': return spanLength(o) / 2;
+      case 'rxarray': return o.length / 2;
       default: return 4;
     }
   }
@@ -371,6 +383,7 @@
       case 'linesrc':
         if (o.span === 'full') { rotateAt(22); break; }
       // falls through: a custom-length line source edits like an array
+      case 'rxarray':
       case 'array':
         for (const sgn of [1, -1]) {
           out.push({
@@ -428,7 +441,7 @@
   function hit(o, wx, wy, tol) {
     if (o.type === 'point' || o.type === 'receiver') return Math.hypot(wx - o.x, wy - o.y) <= Math.max(tol, 4);
     const [lx, ly] = toLocal(o, wx, wy);
-    if (o.type === 'array' || o.type === 'linesrc') {
+    if (o.type === 'array' || o.type === 'linesrc' || o.type === 'rxarray') {
       const half = spanLength(o) / 2;
       const cy = clamp(ly, -half, half);
       return Math.hypot(lx, ly - cy) <= tol + 2;
@@ -453,6 +466,11 @@
       f.push({ key: 'emit', label: 'Emits', options: [['forward', 'One side (parallel wavefront)'], ['both', 'Both sides']] });
       f.push({ key: 'span', label: 'Span', options: [['custom', 'Custom length'], ['full', 'Whole tank']] });
       f.push({ key: 'length', label: 'Length', unit: 'mm', min: 4, max: big, step: 1, showIf: (o) => o.span !== 'full' });
+    }
+    if (o.type === 'rxarray') {
+      f.push({ key: 'length', label: 'Length', unit: 'mm', min: 4, max: big, step: 1 });
+      f.push({ key: 'elements', label: 'Elements', min: 2, max: 64, step: 1 });
+      f.push({ key: 'display', label: 'Waveforms', options: [['stacked', 'Stacked traces'], ['image', 'Image (element × time)']] });
     }
     if (o.type === 'array') {
       f.push({ key: 'length', label: 'Length', unit: 'mm', min: 2, max: big, step: 1 });
@@ -503,6 +521,6 @@
   RT.objects = {
     create, clone, resetCounters, toLocal, toWorld, lensGeom, parabolaDepth,
     insideLocal, boundRadius, rasterize, buildElements, handles, hit, schema,
-    setTank, spanLength, recolor,
+    setTank, spanLength, recolor, elementPositions,
   };
 })();

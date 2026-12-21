@@ -336,6 +336,9 @@
           for (let k = 0; k <= n; k++) pts.push(RT.objects.toWorld(o, 0, (k / n - 0.5) * L));
           pts = pts.filter(([x, y]) => x >= 0 && y >= 0 && x <= sim.W - 1 && y <= sim.H - 1);
         }
+        if (o.type === 'rxarray') {
+          pts = RT.objects.elementPositions(o).filter(([x, y]) => x >= 0 && y >= 0 && x <= sim.W - 1 && y <= sim.H - 1);
+        }
         const c = hexToRgb(o.color);
         for (const [x, y] of pts) {
           const h = Math.tanh(sim.sample(x, y) * app.gain) * hs;

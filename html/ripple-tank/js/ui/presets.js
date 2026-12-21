@@ -16,8 +16,9 @@
         return [
           C('linesrc', 70, mid, { span: 'full', freq: 20 }),
           seg(-20, top), seg(mid0, mid1), seg(bot, H + 20),
-          C('receiver', 320, mid),
-          C('receiver', 320, mid + 22),
+          C('receiver', 300, mid),
+          // A vertical receiver array across the fringes: its image shows the pattern.
+          C('rxarray', 340, mid, { length: 190, elements: 32, display: 'image' }),
         ];
       },
     },
@@ -76,7 +77,8 @@
       build: (W, H) => [
         C('array', 90, H / 2, { length: 120, elements: 13, steer: 25, freq: 15 }),
         C('receiver', 300, H / 2),
-        C('receiver', 300, H / 2 + 95),
+        // Arrival times across this array show the steered wavefront's tilt.
+        C('rxarray', 320, H / 2, { length: 160, elements: 12, display: 'stacked' }),
       ],
     },
     sandbox: {

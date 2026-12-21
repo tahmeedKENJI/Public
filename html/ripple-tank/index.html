@@ -53,6 +53,7 @@
 
       <h3>Receivers</h3>
       <button class="tool" data-tool="receiver" title="Receiver probe (R)"><i class="ic rcv">⊕</i> Receiver</button>
+      <button class="tool" data-tool="rxarray" title="Line of receivers; the scope shows every element (Y)"><i class="ic rcv">⋯</i> Receiver array</button>
 
       <h3>Obstacles</h3>
       <label class="mat">Material
@@ -115,10 +116,19 @@
         </div>
       </div>
       <div id="scopePanel">
+        <div class="scope-grip" title="Drag to resize the waveform panel" aria-hidden="true"></div>
         <div class="scope-head">
           <button class="collapse-btn" data-label="waveforms ( \ )" aria-controls="scopeWrap" aria-expanded="true"><span class="chev">▾</span></button>
           <span>Waveforms</span>
-          <span class="muted small">sources show their drive signal, receivers the surface height at their position</span>
+          <span class="muted small scope-desc">sources: drive signal · receivers: surface height</span>
+          <label class="ctl" title="Vertical range of receiver lanes (source lanes always auto-scale)">Range
+            <select id="vrange">
+              <option value="auto">Auto, each lane</option>
+              <option value="shared">Auto, shared</option>
+              <option value="fixed">Fixed ±</option>
+            </select>
+            <input type="number" id="vfixed" min="0.001" step="0.05" aria-label="Fixed vertical range, plus or minus">
+          </label>
           <label class="ctl">Span
             <select id="span">
               <option value="0.25">0.25 s</option>
