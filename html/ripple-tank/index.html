@@ -44,6 +44,7 @@
 
       <h3>Sources</h3>
       <button class="tool" data-tool="point" title="Point source (P)"><i class="ic src">◉</i> Point</button>
+      <button class="tool" data-tool="linesrc" title="Line source: parallel (plane) wavefronts (W)"><i class="ic src">┃</i> Line (plane wave)</button>
       <button class="tool" data-tool="array" title="Linear array (A)"><i class="ic src">⋮</i> Linear array</button>
       <button class="tool" data-tool="headlight" title="Point source in a parabolic reflector (H)"><i class="ic src">◖</i> Parabolic headlight</button>
 
@@ -64,9 +65,26 @@
       <button class="tool" data-tool="circle" title="Circle (C)"><i class="ic">○</i> Circle</button>
       <button class="tool" data-tool="lens" title="Biconvex lens (N)"><i class="ic">⬮</i> Lens</button>
 
+      <h3>Tank</h3>
+      <div class="tank-size">
+        <input type="number" id="tankW" step="10" aria-label="Tank width in mm">
+        <span>×</span>
+        <input type="number" id="tankH" step="10" aria-label="Tank height in mm">
+        <span class="unit">mm</span>
+      </div>
+      <button id="tankFit" title="Reshape the tank to fill the 2D view (keeps its area)">Fit to view</button>
+      <p class="muted small tip">Or drag the tank's right / bottom edge in the 2D view.</p>
+
+      <h3>Wave colours</h3>
+      <div class="colors">
+        <label><input type="color" id="peakColor"> Peak</label>
+        <label><input type="color" id="troughColor"> Trough</label>
+        <button id="colorReset" title="Back to cyan / black">Reset</button>
+      </div>
+
       <div class="hint">
         <p><b>Click</b> in the tank to place the active tool (hold <kbd>Shift</kbd> to keep placing).</p>
-        <p><b>Drag</b> objects to move them; drag the white squares to resize and the cyan dot to rotate.</p>
+        <p><b>Drag</b> objects to move them; drag the white squares to resize and the cyan dot to rotate. Drag the grips on the tank's edges to resize the tank.</p>
         <p><kbd>Del</kbd> or right-click deletes · <kbd>Q</kbd>/<kbd>E</kbd> rotate · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates · <kbd>Space</kbd> pauses.</p>
       </div>
     </aside>

@@ -7,8 +7,10 @@
 window.RT = window.RT || {};
 
 RT.const = {
-  W: 400,            // grid width in cells
-  H: 250,            // grid height in cells
+  W: 400,            // default tank width in cells (the tank is resizable)
+  H: 250,            // default tank height in cells
+  TANK_MIN: [120, 80],   // smallest tank, cells (w, h)
+  TANK_MAX: [1000, 800], // largest tank; cost grows with area (~1 ms per 100k cells per step)
   DX_MM: 1,          // cell size in mm (for readouts only)
   C_CELLS: 300,      // open-water wave speed, cells / second
   DT: 1 / 600,       // seconds per simulation step
@@ -19,6 +21,8 @@ RT.const = {
   HISTORY: 4096,     // waveform samples kept per trace
   N_MIN: 0.75,       // refractive index range (lower bound keeps the solver stable)
   N_MAX: 3,
+  PEAK_COLOR: '#00ffff',   // default display colours
+  TROUGH_COLOR: '#000000',
 };
 
 RT.clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);

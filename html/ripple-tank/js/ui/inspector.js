@@ -8,10 +8,11 @@
     return key === 'angleDeg' ? Math.round(RT.deg(o.angle) * 10) / 10 : o[key];
   }
 
+  /** Round to the field's step resolution for display (keeps typed precision sane). */
   function fmt(v, step) {
     if (typeof v !== 'number') return v;
     const dec = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
-    return v.toFixed(dec);
+    return String(+v.toFixed(dec));
   }
 
   class Inspector {
@@ -46,9 +47,10 @@
             f.options.map(([val, lab]) => `<option value="${val}"${val === v ? ' selected' : ''}>${esc(lab)}</option>`).join('') +
             '</select></label>';
         } else {
-          html += `<label class="row${hidden}" data-row="${f.key}"><span>${f.label}</span>
-            <input type="range" data-key="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">
-            <output data-out="${f.key}">${fmt(v, f.step)}${f.unit ? ' ' + f.unit : ''}</output></label>`;
+          html += `<div class="row num${hidden}" data-row="${f.key}"><span>${f.label}</span>
+            <input type="range" data-key="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}" aria-label="${f.label}">
+            <input type="number" data-num="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${fmt(v, f.step)}" aria-label="${f.label} value">
+            <span class="unit">${f.unit || ''}</span></div>`;
         }
       }
       html += `<div class="pos muted small" data-pos></div>`;
@@ -75,6 +77,29 @@
           if (input.tagName === 'SELECT') this.build(); // option changes can show/hide rows
         });
       });
+      // Number boxes: apply valid values as you type, clamp on Enter / blur.
+      el.querySelectorAll('[data-num]').forEach((box) => {
+        const f = this.fields.find((x) => x.key === box.dataset.num);
+        const apply = (v) => {
+          if (f.key === 'angleDeg') o.angle = RT.rad(v);
+          else o[f.key] = v;
+          this.app.objectChanged(o);
+          this.refresh();
+        };
+        box.addEventListener('input', () => {
+          const v = parseFloat(box.value);
+          if (Number.isFinite(v) && v >= f.min && v <= f.max) apply(v);
+        });
+        box.addEventListener('change', () => {
+          let v = parseFloat(box.value);
+          if (!Number.isFinite(v)) v = getVal(o, f.key);
+          v = RT.clamp(v, f.min, f.max);
+          if (f.step >= 1) v = Math.round(v);
+          apply(v);
+          box.value = fmt(v, f.step);
+        });
+        box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
+      });
       el.querySelector('[data-act="dup"]')?.addEventListener('click', () => this.app.duplicate(o));
       el.querySelector('[data-act="del"]')?.addEventListener('click', () => this.app.remove(o));
       this.refresh();
@@ -89,8 +114,8 @@
         const v = getVal(o, f.key);
         const input = el.querySelector(`[data-key="${f.key}"]`);
         if (input && document.activeElement !== input) input.value = v;
-        const out = el.querySelector(`[data-out="${f.key}"]`);
-        if (out) out.textContent = fmt(v, f.step) + (f.unit ? ' ' + f.unit : '');
+        const box = el.querySelector(`[data-num="${f.key}"]`);
+        if (box && document.activeElement !== box) box.value = fmt(v, f.step);
         const row = el.querySelector(`[data-row="${f.key}"]`);
         if (row && f.showIf) row.classList.toggle('hidden', !f.showIf(o));
       }

@@ -1,7 +1,7 @@
 # Ripple Tank Simulator (prototype)
 
-A browser ripple tank: place sources, receivers and obstacles in a 400 × 250 mm
-tank and watch the waves in a 2D top view or a 3D height-field view, with live
+A browser ripple tank: place sources, receivers and obstacles in a resizable
+tank (120 × 80 mm up to 1000 × 800 mm) and watch the waves in a 2D top view or a 3D height-field view, with live
 waveforms for every source and receiver.
 
 Open `index.html` in a modern browser. It uses no build step and no
@@ -16,13 +16,14 @@ python3 -m http.server -d html/ripple-tank 8000
 
 | Area | What you get |
 |---|---|
-| Sources | **Point**, **linear array** (length, element count, beam steering) and **parabolic headlight** (a point source at the focus of a reflective parabola). Each source has frequency, amplitude, phase, and either a continuous sine or a repeating pulse. |
+| Sources | **Point**; **line source**, which gives parallel (plane) wavefronts from one side or both, over a custom length or the whole tank; **linear array** (length, element count, beam steering); and **parabolic headlight** (a point source at the focus of a reflective parabola). Each source has frequency, amplitude, phase, and either a continuous sine or a repeating pulse. |
 | Receivers | Probes that record the surface height at their position. |
 | Waveforms | A scrolling scope at the bottom with one lane per source (drive signal) and per receiver (measured signal), each autoscaled and showing its peak value. |
 | Obstacles | Shapes: **line, parabola, box, circle, lens**. Materials: **reflective** (hard wall), **opaque** (absorbing) and **refractive** (index *n* slows the wave by 1/*n*). |
-| Views | **2D top** (orthographic), **3D** (WebGL2 height field: drag to orbit, wheel to zoom, double-click to reset) and **Split**. Peaks are cyan and troughs black in both. |
-| Tank edges | Absorbing (open water) or reflective. |
-| Presets | Double slit, two-source interference, parabolic headlight, lens focusing, parabolic mirror, steered phased array, obstacle sandbox. |
+| Views | **2D top** (orthographic), **3D** (WebGL2 height field: drag to orbit, wheel to zoom, double-click to reset) and **Split**. |
+| Colours | Pickers for the peak and trough colours (cyan / black by default). Flat water is shown halfway between the two. Both views use them. |
+| Tank | Type the width and height (mm), drag the grips on the tank's right or bottom edge in the 2D view, or **Fit to view**, which matches the view's shape and keeps the area. The water in the overlapping region is kept, and objects outside are pulled back in. Edges are absorbing (open water) or reflective. |
+| Presets | Double slit, two-source interference, plane-wave refraction (Snell's law), parabolic headlight, lens focusing, parabolic mirror, steered phased array, obstacle sandbox. Each preset sets its own tank size. |
 
 Any number of sources and receivers can be added.
 
@@ -30,9 +31,9 @@ Any number of sources and receivers can be added.
 
 - Pick a tool on the left and click in the tank to place it. Hold <kbd>Shift</kbd> to place several.
 - In Select mode, drag an object to move it. Drag the white squares to resize, the cyan dot to rotate.
-- The Properties panel edits every parameter of the selected object.
+- The Properties panel edits every parameter of the selected object. Each slider has a number box: valid values apply as you type, and out-of-range values are clamped when you press Enter. Size limits scale with the tank.
 - <kbd>Del</kbd> or right-click deletes, <kbd>Q</kbd>/<kbd>E</kbd> rotate, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>Space</kbd> pauses, <kbd>Esc</kbd> deselects, and <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> switch views.
-- Tool shortcuts: <kbd>V</kbd> select, <kbd>P</kbd> point, <kbd>A</kbd> array, <kbd>H</kbd> headlight, <kbd>R</kbd> receiver, <kbd>L</kbd> line, <kbd>B</kbd> parabola, <kbd>X</kbd> box, <kbd>C</kbd> circle, <kbd>N</kbd> lens.
+- Tool shortcuts: <kbd>V</kbd> select, <kbd>P</kbd> point, <kbd>W</kbd> line source, <kbd>A</kbd> array, <kbd>H</kbd> headlight, <kbd>R</kbd> receiver, <kbd>L</kbd> line, <kbd>B</kbd> parabola, <kbd>X</kbd> box, <kbd>C</kbd> circle, <kbd>N</kbd> lens.
 
 ## Physics
 
@@ -45,6 +46,7 @@ solved with an explicit leapfrog finite-difference scheme on a 1 mm grid:
 - **Opaque** cells add damping. The damping mask is blurred so it absorbs gradually instead of acting as a hard edge.
 - The **absorbing edge** is a 30-cell sponge layer with quadratic damping.
 - Sources are soft (additive) Gaussian forcing, so they do not scatter waves. A linear array steers with per-element time delays, so steering also works for pulses.
+- A one-sided **line source** is a pair of driven strips a quarter wavelength apart. The rear strip is inverted and delayed by its travel time, so the two cancel toward the back (≈ 4% leakage at 15 Hz, < 2% above 20 Hz) and add toward the front. The drive is scaled by frequency, so the plane wave stays at about 0.8 × amplitude across the range. A custom-length line has soft ends to reduce edge diffraction.
 - The display compresses the amplitude with `tanh`, so faint diffracted waves stay visible next to a strong source. The **Gain** slider sets how hard it compresses.
 
 ## Layout
@@ -76,7 +78,8 @@ what lets the page run from `file://`.
 
 ## Prototype limitations / next steps
 
-- The solver runs on the CPU (about 1 ms per step at 400 × 250). Moving it to a WebGL compute pass would allow larger tanks and finer grids.
+- The solver runs on the CPU, and its cost grows with tank area: about 0.75 ms per step at 400 × 250 and 6 ms at 1000 × 800 (around 35–40 fps at the default speed). A GPU solver, or a coarser cell size for big tanks, would lift that.
+- Long waves (below about 10 Hz) are partly reflected by the 30 mm absorbing edge.
 - The numerical dispersion of the 5-point stencil slows short waves. Keep the wavelength above about 8 cells (≤ 40 Hz in open water, less inside high-index media).
 - Linear arrays radiate both forward and backward, because there is no baffle.
 - Still to do: saving and loading scenes, receiver spectra (FFT), intensity (time-averaged) view, and a wave-speed or depth map for gradual refraction.

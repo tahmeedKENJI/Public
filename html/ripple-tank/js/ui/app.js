@@ -16,6 +16,8 @@
       this.gain = 2.5;
       this.scopeSpan = 0.5;
       this.view = '2d';
+      this.colors = { peak: K.PEAK_COLOR, trough: K.TROUGH_COLOR };
+      this.tankDrag = null; // live preview while dragging a tank edge
       this.mediumDirty = true;
       this.elementsDirty = true;
       this.drag = null;
@@ -60,8 +62,8 @@
 
     duplicate(o) {
       const c = O.clone(o);
-      c.x = RT.clamp(c.x + 15, 0, K.W);
-      c.y = RT.clamp(c.y + 15, 0, K.H);
+      c.x = RT.clamp(c.x + 15, 0, this.sim.W - 1);
+      c.y = RT.clamp(c.y + 15, 0, this.sim.H - 1);
       this.add(c);
       this.select(c);
     }
@@ -95,11 +97,41 @@
       this.recorder.clear();
     }
 
+    /**
+     * Resize the tank (anchored top-left). The water in the overlap is kept;
+     * objects whose centre would fall outside are pulled back inside.
+     */
+    resizeTank(W, H) {
+      const [minW, minH] = K.TANK_MIN, [maxW, maxH] = K.TANK_MAX;
+      W = Math.round(RT.clamp(W, minW, maxW));
+      H = Math.round(RT.clamp(H, minH, maxH));
+      this.sim.resize(W, H);
+      O.setTank(W, H);
+      for (const o of this.objects) {
+        o.x = RT.clamp(o.x, 0, W - 1);
+        o.y = RT.clamp(o.y, 0, H - 1);
+      }
+      this.mediumDirty = this.elementsDirty = true;
+      $('#tankW').value = W;
+      $('#tankH').value = H;
+      this.r2d.resize();
+      this.r3d.resetCamera();
+      this.inspector.build(); // size limits in the schema follow the tank
+    }
+
+    setColors(peak, trough) {
+      this.colors = { peak, trough };
+      $('#peakColor').value = peak;
+      $('#troughColor').value = trough;
+      this.r2d.setColors(peak, trough);
+    }
+
     loadPreset(name) {
       const p = RT.presets[name];
       if (!p) return;
       this.clearAll();
-      for (const o of p.build()) this.add(o);
+      if (p.tank) this.resizeTank(p.tank[0], p.tank[1]);
+      for (const o of p.build(this.sim.W, this.sim.H)) this.add(o);
       this.select(null);
       this.resetWaves();
     }
@@ -184,6 +216,31 @@
       $('#span').addEventListener('change', (e) => { this.scopeSpan = +e.target.value; });
       $('#span').value = String(this.scopeSpan);
 
+      // Tank size
+      const applySize = () => this.resizeTank(+$('#tankW').value || this.sim.W, +$('#tankH').value || this.sim.H);
+      for (const id of ['#tankW', '#tankH']) {
+        const box = $(id);
+        box.min = id === '#tankW' ? K.TANK_MIN[0] : K.TANK_MIN[1];
+        box.max = id === '#tankW' ? K.TANK_MAX[0] : K.TANK_MAX[1];
+        box.addEventListener('change', applySize);
+        box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
+      }
+      $('#tankW').value = this.sim.W;
+      $('#tankH').value = this.sim.H;
+      $('#tankFit').addEventListener('click', () => {
+        // Match the tank's aspect ratio to the 2D view, keeping its area.
+        const v = $('#view2d').getBoundingClientRect();
+        const area = this.sim.W * this.sim.H;
+        const aspect = Math.max(0.2, (v.width - 36) / Math.max(1, v.height - 36));
+        this.resizeTank(Math.sqrt(area * aspect), Math.sqrt(area / aspect));
+      });
+
+      // Wave colours
+      $('#peakColor').addEventListener('input', (e) => this.setColors(e.target.value, this.colors.trough));
+      $('#troughColor').addEventListener('input', (e) => this.setColors(this.colors.peak, e.target.value));
+      $('#colorReset').addEventListener('click', () => this.setColors(K.PEAK_COLOR, K.TROUGH_COLOR));
+      this.setColors(this.colors.peak, this.colors.trough);
+
       const preset = $('#preset');
       preset.innerHTML = '<option value="">Load preset…</option>' +
         Object.entries(RT.presets).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join('');
@@ -220,6 +277,19 @@
       return best;
     }
 
+    pickTankGrip(e) {
+      if (this.tool !== 'select') return null;
+      const r = e.currentTarget.getBoundingClientRect();
+      const px = e.clientX - r.left, py = e.clientY - r.top;
+      const grips = this.r2d.tankGrips();
+      // The corner wins where it overlaps an edge grip.
+      for (const g of [grips[2], grips[0], grips[1]]) {
+        const tolX = g.id === 's' ? 18 : 8, tolY = g.id === 'e' ? 18 : 8;
+        if (Math.abs(px - g.sx) <= tolX && Math.abs(py - g.sy) <= tolY) return g;
+      }
+      return null;
+    }
+
     bindCanvas() {
       const c = $('#c2d');
       c.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -234,7 +304,7 @@
           return;
         }
         if (this.tool !== 'select') {
-          if (gx < 0 || gy < 0 || gx > K.W || gy > K.H) return;
+          if (gx < 0 || gy < 0 || gx > this.sim.W || gy > this.sim.H) return;
           const opts = RT.TYPES[this.tool].kind === 'obstacle' ? { material: $('#material').value } : {};
           const o = O.create(this.tool, gx, gy, opts);
           this.add(o);
@@ -248,6 +318,12 @@
           this.drag = { mode: 'handle', o: this.selected, h };
           return;
         }
+        const grip = this.pickTankGrip(e);
+        if (grip) {
+          this.drag = { mode: 'tank', grip };
+          this.tankDrag = { W: this.sim.W, H: this.sim.H };
+          return;
+        }
         const o = this.pick(gx, gy);
         this.select(o);
         if (o) this.drag = { mode: 'move', o, dx: gx - o.x, dy: gy - o.y };
@@ -258,12 +334,21 @@
         if (!d) {
           const hov = this.tool === 'select' ? this.pick(gx, gy) : null;
           this.r2d.hover = hov;
-          if (this.tool === 'select') c.style.cursor = this.pickHandle(e) ? 'grab' : hov ? 'move' : 'default';
+          if (this.tool === 'select') {
+            const grip = this.pickTankGrip(e);
+            c.style.cursor = this.pickHandle(e) ? 'grab' : grip ? grip.cursor : hov ? 'move' : 'default';
+          }
+          return;
+        }
+        if (d.mode === 'tank') {
+          const [minW, minH] = K.TANK_MIN, [maxW, maxH] = K.TANK_MAX;
+          if (d.grip.id !== 's') this.tankDrag.W = Math.round(RT.clamp(gx, minW, maxW));
+          if (d.grip.id !== 'e') this.tankDrag.H = Math.round(RT.clamp(gy, minH, maxH));
           return;
         }
         if (d.mode === 'move') {
-          d.o.x = RT.clamp(gx - d.dx, 0, K.W - 1);
-          d.o.y = RT.clamp(gy - d.dy, 0, K.H - 1);
+          d.o.x = RT.clamp(gx - d.dx, 0, this.sim.W - 1);
+          d.o.y = RT.clamp(gy - d.dy, 0, this.sim.H - 1);
         } else {
           const [lx, ly] = O.toLocal(d.o, gx, gy);
           d.h.apply(d.o, lx, ly, gx, gy);
@@ -272,7 +357,11 @@
         this.inspector.refresh();
       });
       const end = () => {
-        if (this.drag) this.inspector.build();
+        if (this.drag && this.drag.mode === 'tank') {
+          const { W, H } = this.tankDrag;
+          this.tankDrag = null;
+          this.resizeTank(W, H);
+        } else if (this.drag) this.inspector.build();
         this.drag = null;
       };
       c.addEventListener('pointerup', end);
@@ -293,7 +382,7 @@
           this.objectChanged(this.selected);
           this.inspector.refresh();
         } else {
-          const map = { v: 'select', p: 'point', a: 'array', h: 'headlight', r: 'receiver', l: 'line', b: 'parabola', x: 'box', c: 'circle', n: 'lens' };
+          const map = { v: 'select', p: 'point', w: 'linesrc', a: 'array', h: 'headlight', r: 'receiver', l: 'line', b: 'parabola', x: 'box', c: 'circle', n: 'lens' };
           const t = map[e.key.toLowerCase()];
           if (t && !e.ctrlKey && !e.metaKey) this.setTool(t);
         }

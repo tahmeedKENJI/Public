@@ -16,10 +16,18 @@
 
   class Simulation {
     constructor(W, H) {
+      this.edges = 'absorb';
+      this.steps = 0;
+      this.mediumVersion = 0;
+      this.alloc(W, H);
+      this.buf = [new Float32Array(W * H), new Float32Array(W * H), new Float32Array(W * H)];
+    }
+
+    /** (Re)allocate every per-cell array except the field for a W x H tank. */
+    alloc(W, H) {
       this.W = W;
       this.H = H;
       const N = W * H;
-      this.buf = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
       this.c2 = new Float32Array(N);
       this.damp = new Float32Array(N);
       this.wall = new Uint8Array(N);
@@ -30,13 +38,27 @@
       // Precomputed update coefficients: a = 1 - d, b = 1 / (1 + d).
       this.ca = new Float32Array(N);
       this.cb = new Float32Array(N);
-      this.edges = 'absorb';
       this.elements = []; // driven cells, see model/objects.js buildElements()
-      this.steps = 0;
-      this.mediumVersion = 0;
       this.buildSponge();
       this.resetMedium();
       this.finalizeMedium();
+    }
+
+    /**
+     * Change the tank size, anchored at the top-left corner. The water in the
+     * overlapping region is kept. Obstacles and emitters must be rebuilt.
+     */
+    resize(W, H) {
+      if (W === this.W && H === this.H) return;
+      const oldW = this.W, oldH = this.H;
+      const old = this.buf;
+      this.alloc(W, H);
+      const w = Math.min(W, oldW), h = Math.min(H, oldH);
+      this.buf = old.map((b) => {
+        const nb = new Float32Array(W * H);
+        for (let y = 0; y < h; y++) nb.set(b.subarray(y * oldW, y * oldW + w), y * W);
+        return nb;
+      });
     }
 
     /** Current surface displacement (newest buffer). */

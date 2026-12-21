@@ -25,6 +25,13 @@
       kind: 'source', label: 'Linear array',
       defaults: () => ({ ...SOURCE_DEFAULTS, length: 100, elements: 51, steer: 0 }),
     },
+    linesrc: {
+      kind: 'source', label: 'Line source',
+      // emit: 'forward' radiates one parallel wavefront toward local +x;
+      // 'both' radiates to both sides like a vibrating bar.
+      // span: 'full' stretches the line across the whole tank.
+      defaults: () => ({ ...SOURCE_DEFAULTS, length: 160, emit: 'forward', span: 'custom' }),
+    },
     headlight: {
       kind: 'source', label: 'Parabolic reflector',
       defaults: () => ({ ...SOURCE_DEFAULTS, focal: 10, aperture: 70, thickness: 3 }),
@@ -41,6 +48,15 @@
   // obstacles count per shape (Line 1, Box 1…).
   const counters = {};
   let nextId = 1;
+
+  // Current tank size (cells). Full-span line sources and inspector limits depend on it.
+  const tank = { W: K.W, H: K.H };
+  function setTank(W, H) { tank.W = W; tank.H = H; }
+
+  /** Effective length of a line source or array. */
+  function spanLength(o) {
+    return o.type === 'linesrc' && o.span === 'full' ? 2 * Math.hypot(tank.W, tank.H) : o.length;
+  }
   const counterKey = (o) => (o.kind === 'obstacle' ? o.type : o.kind);
   const nextCount = (o) => (counters[counterKey(o)] = (counters[counterKey(o)] || 0) + 1);
 
@@ -179,6 +195,7 @@
       case 'circle': return o.r;
       case 'lens': return Math.hypot(o.aperture, o.thickness) / 2;
       case 'array': return o.length / 2;
+      case 'linesrc': return spanLength(o) / 2;
       default: return 4;
     }
   }
@@ -240,6 +257,45 @@
   /** Forcing gain so a unit-amplitude point source gives a field of order 1 nearby. */
   const POINT_GAIN = 1.5;
 
+  /**
+   * Line-source drive per unit length at 15 Hz. A line forcing's plane-wave
+   * response falls as 1/f, so the drive is scaled by f / 15 to keep the
+   * radiated amplitude roughly independent of frequency (~0.8 per unit amp).
+   */
+  const LINE_GAIN = 0.06;
+
+  /**
+   * A continuous strip of driven cells along the local y axis at local
+   * x = off: Gaussian across the strip, with soft ends (unless it spans the
+   * tank) to limit edge diffraction.
+   */
+  function strip(sim, o, off, L) {
+    const { W, H } = sim;
+    const cells = [], w = [];
+    const half = L / 2;
+    const taper = o.span === 'full' ? 0 : Math.min(12, L / 4);
+    const br = half + Math.abs(off) + 4;
+    const x0 = Math.max(1, Math.floor(o.x - br)), x1 = Math.min(W - 2, Math.ceil(o.x + br));
+    const y0 = Math.max(1, Math.floor(o.y - br)), y1 = Math.min(H - 2, Math.ceil(o.y + br));
+    const norm = 1 / Math.sqrt(2 * Math.PI);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const [lx, ly] = toLocal(o, x, y);
+        const dx = lx - off;
+        if (dx < -3 || dx > 3 || Math.abs(ly) > half) continue;
+        let v = Math.exp(-0.5 * dx * dx) * norm;
+        if (taper > 0) {
+          const t = Math.min(1, (half - Math.abs(ly)) / taper);
+          v *= Math.sin((t * Math.PI) / 2) ** 2;
+        }
+        if (v < 1e-4) continue;
+        cells.push(y * W + x);
+        w.push(v);
+      }
+    }
+    return { cells: Int32Array.from(cells), w: Float32Array.from(w) };
+  }
+
   function buildElements(sim, objects) {
     const els = [];
     for (const o of objects) {
@@ -262,6 +318,20 @@
           const [wx, wy] = toWorld(o, 0, ly);
           els.push({ ...blob(sim, wx, wy), src: o, delay: delays[k] - dmin, gain });
         });
+      } else if (o.type === 'linesrc') {
+        const L = spanLength(o);
+        const g = LINE_GAIN * (o.freq / 15);
+        if (o.emit === 'both') {
+          els.push({ ...strip(sim, o, 0, L), src: o, delay: 0, gain: g * 1.7 });
+        } else {
+          // One-sided plane wave: a second strip a quarter wavelength behind,
+          // driven inverted and delayed by its travel time. Toward -x the two
+          // arrive in antiphase and cancel; toward +x they add (for any
+          // waveform the forward wave is s(t) - s(t - 2d/c)).
+          const d = K.C_CELLS / o.freq / 4;
+          els.push({ ...strip(sim, o, 0, L), src: o, delay: 0, gain: g });
+          els.push({ ...strip(sim, o, -d, L), src: o, delay: d / K.C_CELLS, gain: -g });
+        }
       }
     }
     sim.elements = els;
@@ -292,6 +362,9 @@
           });
         }
         break;
+      case 'linesrc':
+        if (o.span === 'full') { rotateAt(22); break; }
+      // falls through: a custom-length line source edits like an array
       case 'array':
         for (const sgn of [1, -1]) {
           out.push({
@@ -349,17 +422,20 @@
   function hit(o, wx, wy, tol) {
     if (o.type === 'point' || o.type === 'receiver') return Math.hypot(wx - o.x, wy - o.y) <= Math.max(tol, 4);
     const [lx, ly] = toLocal(o, wx, wy);
-    if (o.type === 'array') {
-      const cy = clamp(ly, -o.length / 2, o.length / 2);
+    if (o.type === 'array' || o.type === 'linesrc') {
+      const half = spanLength(o) / 2;
+      const cy = clamp(ly, -half, half);
       return Math.hypot(lx, ly - cy) <= tol + 2;
     }
     if (o.type === 'headlight') return Math.hypot(lx, ly) <= tol + 4 || insideLocal(o, lx, ly, tol);
     return insideLocal(o, lx, ly, tol);
   }
 
-  /** Field schema for the inspector. */
+  /** Field schema for the inspector. Size limits scale with the tank. */
   function schema(o) {
     const f = [];
+    const D = Math.max(tank.W, tank.H);
+    const big = Math.round(1.5 * D);
     if (o.kind === 'source') {
       f.push({ key: 'freq', label: 'Frequency', unit: 'Hz', min: 3, max: 40, step: 0.5 });
       f.push({ key: 'amp', label: 'Amplitude', min: 0, max: 3, step: 0.05 });
@@ -367,14 +443,19 @@
       f.push({ key: 'wave', label: 'Waveform', options: [['sine', 'Continuous sine'], ['pulse', 'Repeating pulse']] });
       f.push({ key: 'repeat', label: 'Pulse every', unit: 's', min: 0.1, max: 3, step: 0.05, showIf: (o) => o.wave === 'pulse' });
     }
+    if (o.type === 'linesrc') {
+      f.push({ key: 'emit', label: 'Emits', options: [['forward', 'One side (parallel wavefront)'], ['both', 'Both sides']] });
+      f.push({ key: 'span', label: 'Span', options: [['custom', 'Custom length'], ['full', 'Whole tank']] });
+      f.push({ key: 'length', label: 'Length', unit: 'mm', min: 4, max: big, step: 1, showIf: (o) => o.span !== 'full' });
+    }
     if (o.type === 'array') {
-      f.push({ key: 'length', label: 'Length', unit: 'mm', min: 2, max: 400, step: 1 });
+      f.push({ key: 'length', label: 'Length', unit: 'mm', min: 2, max: big, step: 1 });
       f.push({ key: 'elements', label: 'Elements', min: 1, max: 150, step: 1 });
       f.push({ key: 'steer', label: 'Steering', unit: '°', min: -70, max: 70, step: 1 });
     }
     if (o.type === 'headlight') {
       f.push({ key: 'focal', label: 'Focal length', unit: 'mm', min: 3, max: 60, step: 1 });
-      f.push({ key: 'aperture', label: 'Aperture', unit: 'mm', min: 10, max: 240, step: 1 });
+      f.push({ key: 'aperture', label: 'Aperture', unit: 'mm', min: 10, max: Math.round(0.8 * D), step: 1 });
     }
     if (o.kind === 'obstacle') {
       f.push({ key: 'material', label: 'Material', options: Object.entries(MATERIALS).map(([k, v]) => [k, v.label]) });
@@ -382,24 +463,24 @@
     }
     switch (o.type) {
       case 'line':
-        f.push({ key: 'length', label: 'Length', unit: 'mm', min: 4, max: 500, step: 1 });
+        f.push({ key: 'length', label: 'Length', unit: 'mm', min: 4, max: big, step: 1 });
         f.push({ key: 'thickness', label: 'Thickness', unit: 'mm', min: 2, max: 30, step: 1 });
         break;
       case 'parabola':
-        f.push({ key: 'focal', label: 'Focal length', unit: 'mm', min: 3, max: 200, step: 1 });
-        f.push({ key: 'aperture', label: 'Aperture', unit: 'mm', min: 6, max: 400, step: 1 });
+        f.push({ key: 'focal', label: 'Focal length', unit: 'mm', min: 3, max: Math.round(D / 2), step: 1 });
+        f.push({ key: 'aperture', label: 'Aperture', unit: 'mm', min: 6, max: big, step: 1 });
         f.push({ key: 'thickness', label: 'Thickness', unit: 'mm', min: 2, max: 20, step: 1 });
         break;
       case 'box':
-        f.push({ key: 'w', label: 'Width', unit: 'mm', min: 4, max: 400, step: 1 });
-        f.push({ key: 'h', label: 'Height', unit: 'mm', min: 4, max: 250, step: 1 });
+        f.push({ key: 'w', label: 'Width', unit: 'mm', min: 4, max: big, step: 1 });
+        f.push({ key: 'h', label: 'Height', unit: 'mm', min: 4, max: big, step: 1 });
         break;
       case 'circle':
-        f.push({ key: 'r', label: 'Radius', unit: 'mm', min: 3, max: 150, step: 1 });
+        f.push({ key: 'r', label: 'Radius', unit: 'mm', min: 3, max: Math.round(D / 2), step: 1 });
         break;
       case 'lens':
-        f.push({ key: 'aperture', label: 'Aperture', unit: 'mm', min: 10, max: 250, step: 1 });
-        f.push({ key: 'thickness', label: 'Thickness', unit: 'mm', min: 2, max: 120, step: 1 });
+        f.push({ key: 'aperture', label: 'Aperture', unit: 'mm', min: 10, max: big, step: 1 });
+        f.push({ key: 'thickness', label: 'Thickness', unit: 'mm', min: 2, max: Math.round(D / 2), step: 1 });
         break;
       default:
         break;
@@ -416,5 +497,6 @@
   RT.objects = {
     create, clone, resetCounters, toLocal, toWorld, lensGeom, parabolaDepth,
     insideLocal, boundRadius, rasterize, buildElements, handles, hit, schema,
+    setTank, spanLength,
   };
 })();

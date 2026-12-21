@@ -33,6 +33,8 @@
   in float v_val;
   in float v_mat;
   uniform vec3 u_eye;
+  uniform vec3 u_peak;
+  uniform vec3 u_trough;
   out vec4 outColor;
   void main() {
     vec3 n = normalize(cross(dFdx(v_pos), dFdy(v_pos)));
@@ -42,7 +44,7 @@
     float diff = max(dot(n, L), 0.0);
     float spec = pow(max(dot(n, normalize(L + V)), 0.0), 48.0);
     float t = 0.5 + 0.5 * v_val;
-    vec3 base = mix(vec3(0.0), vec3(0.0, 1.0, 1.0), t);   // trough black -> peak cyan
+    vec3 base = mix(u_trough, u_peak, t);   // trough -> peak colour
     float specK = 0.35;
     if (v_mat > 0.5 && v_mat < 1.5) { base = vec3(0.80, 0.84, 0.89); specK = 0.15; }
     else if (v_mat > 1.5 && v_mat < 2.5) { base = vec3(0.15, 0.15, 0.19); specK = 0.05; }
@@ -89,10 +91,7 @@
     return p;
   }
 
-  function hexToRgb(hex) {
-    const v = parseInt(hex.slice(1), 16);
-    return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
-  }
+  const hexToRgb = (hex) => RT.hexToRgb(hex).map((c) => c / 255);
 
   class Render3D {
     constructor(canvas, app) {
@@ -113,16 +112,42 @@
     }
 
     resetCamera() {
+      const sim = this.app.sim;
       this.yaw = -0.35;
       this.pitch = 0.78;
-      this.dist = 430;
+      this.dist = 1.2 * Math.max(sim.W, sim.H * 1.5);
     }
 
     init() {
       const gl = this.gl;
-      const W = K.W, H = K.H, N = W * H;
       this.prog = program(gl, SURFACE_VS, SURFACE_FS);
       this.mprog = program(gl, MARK_VS, MARK_FS);
+      this.initMarkers();
+      this.u = {
+        mvp: gl.getUniformLocation(this.prog, 'u_mvp'),
+        half: gl.getUniformLocation(this.prog, 'u_half'),
+        gain: gl.getUniformLocation(this.prog, 'u_gain'),
+        hs: gl.getUniformLocation(this.prog, 'u_hs'),
+        eye: gl.getUniformLocation(this.prog, 'u_eye'),
+        peak: gl.getUniformLocation(this.prog, 'u_peak'),
+        trough: gl.getUniformLocation(this.prog, 'u_trough'),
+        mmvp: gl.getUniformLocation(this.mprog, 'u_mvp'),
+        points: gl.getUniformLocation(this.mprog, 'u_points'),
+      };
+      this.buildMesh();
+    }
+
+    /** (Re)build the height-field mesh for the current tank size. */
+    buildMesh() {
+      const gl = this.gl;
+      const W = this.app.sim.W, H = this.app.sim.H, N = W * H;
+      if (this.mesh) {
+        for (const b of this.mesh) gl.deleteBuffer(b);
+        gl.deleteVertexArray(this.vao);
+      }
+      this.gridW = W;
+      this.gridH = H;
+      this.matVersion = -1;
 
       this.vao = gl.createVertexArray();
       gl.bindVertexArray(this.vao);
@@ -138,7 +163,7 @@
         gl.vertexAttribPointer(loc, size, type, false, 0, 0);
         return b;
       };
-      bind('a_xy', xy, 2, gl.FLOAT, gl.STATIC_DRAW);
+      const xyBuf = bind('a_xy', xy, 2, gl.FLOAT, gl.STATIC_DRAW);
       this.hBuf = bind('a_h', new Float32Array(N), 1, gl.FLOAT, gl.DYNAMIC_DRAW);
       this.mBuf = bind('a_mat', new Uint8Array(N), 1, gl.UNSIGNED_BYTE, gl.DYNAMIC_DRAW);
 
@@ -156,7 +181,11 @@
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
       this.nIdx = idx.length;
       gl.bindVertexArray(null);
+      this.mesh = [xyBuf, this.hBuf, this.mBuf, ib];
+    }
 
+    initMarkers() {
+      const gl = this.gl;
       // Marker geometry (posts + caps), rebuilt every frame.
       this.mvao = gl.createVertexArray();
       gl.bindVertexArray(this.mvao);
@@ -171,17 +200,6 @@
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
       gl.bindVertexArray(null);
-
-      this.u = {
-        mvp: gl.getUniformLocation(this.prog, 'u_mvp'),
-        half: gl.getUniformLocation(this.prog, 'u_half'),
-        gain: gl.getUniformLocation(this.prog, 'u_gain'),
-        hs: gl.getUniformLocation(this.prog, 'u_hs'),
-        eye: gl.getUniformLocation(this.prog, 'u_eye'),
-        mmvp: gl.getUniformLocation(this.mprog, 'u_mvp'),
-        points: gl.getUniformLocation(this.mprog, 'u_points'),
-      };
-      this.matVersion = -1;
     }
 
     bindControls() {
@@ -201,7 +219,7 @@
       c.addEventListener('pointercancel', end);
       c.addEventListener('wheel', (e) => {
         e.preventDefault();
-        this.dist = RT.clamp(this.dist * Math.exp(e.deltaY * 0.001), 120, 1400);
+        this.dist = RT.clamp(this.dist * Math.exp(e.deltaY * 0.001), 80, 3000);
       }, { passive: false });
       c.addEventListener('dblclick', () => this.resetCamera());
     }
@@ -221,6 +239,7 @@
       const app = this.app;
       const sim = app.sim;
       const hs = 7;
+      if (sim.W !== this.gridW || sim.H !== this.gridH) this.buildMesh();
 
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
       gl.clearColor(0.043, 0.059, 0.078, 1);
@@ -232,7 +251,7 @@
         this.dist * Math.sin(this.pitch),
         this.dist * Math.cos(this.pitch) * Math.cos(this.yaw),
       ];
-      const proj = RT.m4.perspective(0.75, this.canvas.width / this.canvas.height, 5, 4000);
+      const proj = RT.m4.perspective(0.75, this.canvas.width / this.canvas.height, 5, 8000);
       const view = RT.m4.lookAt(eye, [0, 0, 0], [0, 1, 0]);
       const mvp = RT.m4.multiply(proj, view);
 
@@ -246,7 +265,9 @@
         this.matVersion = sim.mediumVersion;
       }
       gl.uniformMatrix4fv(this.u.mvp, false, mvp);
-      gl.uniform2f(this.u.half, K.W / 2, K.H / 2);
+      gl.uniform2f(this.u.half, sim.W / 2, sim.H / 2);
+      gl.uniform3fv(this.u.peak, hexToRgb(app.colors.peak));
+      gl.uniform3fv(this.u.trough, hexToRgb(app.colors.trough));
       gl.uniform1f(this.u.gain, app.gain);
       gl.uniform1f(this.u.hs, hs);
       gl.uniform3f(this.u.eye, eye[0], eye[1], eye[2]);
@@ -257,16 +278,20 @@
       const pos = [], col = [], caps = [], capCol = [];
       for (const o of app.objects) {
         if (o.kind === 'obstacle') continue;
-        const pts = [[o.x, o.y]];
-        if (o.type === 'array') {
-          pts.length = 0;
-          for (const t of [-0.5, -0.25, 0, 0.25, 0.5]) pts.push(RT.objects.toWorld(o, 0, t * o.length));
+        let pts = [[o.x, o.y]];
+        if (o.type === 'array' || o.type === 'linesrc') {
+          // Posts every ~50 mm along the line, skipping any outside the tank.
+          const L = RT.objects.spanLength(o);
+          const n = Math.max(2, Math.min(40, Math.round(L / 50)));
+          pts = [];
+          for (let k = 0; k <= n; k++) pts.push(RT.objects.toWorld(o, 0, (k / n - 0.5) * L));
+          pts = pts.filter(([x, y]) => x >= 0 && y >= 0 && x <= sim.W - 1 && y <= sim.H - 1);
         }
         const c = hexToRgb(o.color);
         for (const [x, y] of pts) {
           const h = Math.tanh(sim.sample(x, y) * app.gain) * hs;
           const top = o.kind === 'receiver' ? 34 : 26;
-          const X = x - K.W / 2, Z = y - K.H / 2;
+          const X = x - sim.W / 2, Z = y - sim.H / 2;
           pos.push(X, h, Z, X, top, Z);
           col.push(...c, ...c);
           caps.push(X, top, Z);

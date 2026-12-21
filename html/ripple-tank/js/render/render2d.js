@@ -1,5 +1,5 @@
-// Top-down orthographic view: the water surface as an image (peaks cyan,
-// troughs black) with obstacles, sources, receivers and edit handles drawn
+// Top-down orthographic view: the water surface as an image (user-chosen
+// peak and trough colours, cyan / black by default) with obstacles, sources, receivers and edit handles drawn
 // as vectors on top.
 (function () {
   const K = RT.const;
@@ -13,18 +13,23 @@
 
   // Colour map indexed by the gained displacement v in [-LUT_RANGE, LUT_RANGE].
   // v is soft-compressed with tanh so faint diffracted waves stay visible
-  // next to a strong source: trough -> black, flat -> mid teal, peak -> cyan.
+  // next to a strong source; flat water is halfway between the two colours.
   const LUT_RANGE = 4;
   const LUT_SIZE = 1024;
 
-  function buildLut() {
+  RT.hexToRgb = (hex) => {
+    const v = parseInt(hex.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  };
+
+  function buildLut(peakHex, troughHex) {
+    const p = RT.hexToRgb(peakHex), q = RT.hexToRgb(troughHex);
     const lut = new Uint32Array(LUT_SIZE);
     for (let k = 0; k < LUT_SIZE; k++) {
       const v = ((k + 0.5) / LUT_SIZE) * 2 * LUT_RANGE - LUT_RANGE;
       const t = 0.5 + 0.5 * Math.tanh(v);
-      const g = Math.round(255 * Math.pow(t, 1.1));
-      const b = Math.round(255 * Math.pow(t, 1.05));
-      lut[k] = (255 << 24) | (b << 16) | (g << 8) | 0; // ABGR (little-endian RGBA)
+      const c = [0, 1, 2].map((j) => Math.round(q[j] + (p[j] - q[j]) * t));
+      lut[k] = (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]; // ABGR (little-endian RGBA)
     }
     return lut;
   }
@@ -35,17 +40,30 @@
       this.app = app;
       this.ctx = canvas.getContext('2d');
       this.off = document.createElement('canvas');
-      this.off.width = K.W;
-      this.off.height = K.H;
       this.offCtx = this.off.getContext('2d');
-      this.img = this.offCtx.createImageData(K.W, K.H);
-      this.pix = new Uint32Array(this.img.data.buffer);
-      this.lut = buildLut();
+      this.setColors(K.PEAK_COLOR, K.TROUGH_COLOR);
       this.scale = 1;
       this.ox = 0;
       this.oy = 0;
       this.hover = null;
     }
+
+    setColors(peak, trough) {
+      this.lut = buildLut(peak, trough);
+    }
+
+    /** Match the offscreen field image to the current grid size. */
+    allocGrid() {
+      const { W, H } = this.app.sim;
+      if (this.img && this.off.width === W && this.off.height === H) return;
+      this.off.width = W;
+      this.off.height = H;
+      this.img = this.offCtx.createImageData(W, H);
+      this.pix = new Uint32Array(this.img.data.buffer);
+    }
+
+    get W() { return this.app.sim.W; }
+    get H() { return this.app.sim.H; }
 
     resize() {
       const r = this.canvas.parentElement.getBoundingClientRect();
@@ -57,10 +75,10 @@
       this.canvas.style.width = this.cssW + 'px';
       this.canvas.style.height = this.cssH + 'px';
       this.dpr = dpr;
-      const pad = 12;
-      this.scale = Math.min((this.cssW - 2 * pad) / K.W, (this.cssH - 2 * pad) / K.H);
-      this.ox = (this.cssW - K.W * this.scale) / 2;
-      this.oy = (this.cssH - K.H * this.scale) / 2;
+      const pad = 18; // room for the tank resize grips
+      this.scale = Math.min((this.cssW - 2 * pad) / this.W, (this.cssH - 2 * pad) / this.H);
+      this.ox = (this.cssW - this.W * this.scale) / 2;
+      this.oy = (this.cssH - this.H * this.scale) / 2;
     }
 
     /** CSS pixel -> grid coordinates. */
@@ -73,6 +91,7 @@
     }
 
     drawField() {
+      this.allocGrid();
       const { sim, gain } = this.app;
       const u = sim.u, mat = sim.mat, pix = this.pix, lut = this.lut;
       const N = u.length;
@@ -91,6 +110,7 @@
     draw() {
       const { ctx, scale: s } = this;
       const app = this.app;
+      const W = this.W, H = this.H;
       this.drawField();
 
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -98,17 +118,17 @@
       ctx.fillRect(0, 0, this.cssW, this.cssH);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(this.off, this.ox, this.oy, K.W * s, K.H * s);
+      ctx.drawImage(this.off, this.ox, this.oy, W * s, H * s);
 
       // Tank rim and the absorbing margin.
       ctx.strokeStyle = '#3b4652';
       ctx.lineWidth = 1;
-      ctx.strokeRect(this.ox - 0.5, this.oy - 0.5, K.W * s + 1, K.H * s + 1);
+      ctx.strokeRect(this.ox - 0.5, this.oy - 0.5, W * s + 1, H * s + 1);
       if (app.sim.edges === 'absorb') {
         ctx.setLineDash([4, 6]);
         ctx.strokeStyle = 'rgba(255,255,255,0.12)';
         const m = K.SPONGE * 0.5 * s;
-        ctx.strokeRect(this.ox + m, this.oy + m, K.W * s - 2 * m, K.H * s - 2 * m);
+        ctx.strokeRect(this.ox + m, this.oy + m, W * s - 2 * m, H * s - 2 * m);
         ctx.setLineDash([]);
       }
 
@@ -116,12 +136,47 @@
       const objs = [...app.objects].sort((a, b) => order[a.kind] - order[b.kind]);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(this.ox, this.oy, K.W * s, K.H * s); // objects may hang over the rim
+      ctx.rect(this.ox, this.oy, W * s, H * s); // objects may hang over the rim
       ctx.clip();
       for (const o of objs) this.drawObject(o, o === app.selected, o === this.hover);
       ctx.restore();
       if (app.selected) this.drawHandles(app.selected);
       this.drawScaleBar();
+      if (app.tool === 'select') this.drawTankGrips();
+      if (app.tankDrag) this.drawTankPreview(app.tankDrag);
+    }
+
+    /** Screen positions of the tank resize grips (right edge, bottom edge, corner). */
+    tankGrips() {
+      const s = this.scale, x1 = this.ox + this.W * s, y1 = this.oy + this.H * s;
+      return [
+        { id: 'e', sx: x1 + 7, sy: this.oy + (this.H * s) / 2, cursor: 'ew-resize' },
+        { id: 's', sx: this.ox + (this.W * s) / 2, sy: y1 + 7, cursor: 'ns-resize' },
+        { id: 'se', sx: x1 + 7, sy: y1 + 7, cursor: 'nwse-resize' },
+      ];
+    }
+
+    drawTankGrips() {
+      const ctx = this.ctx;
+      ctx.fillStyle = 'rgba(160,180,200,0.55)';
+      for (const g of this.tankGrips()) {
+        ctx.beginPath();
+        if (g.id === 'e') ctx.roundRect(g.sx - 2.5, g.sy - 14, 5, 28, 2.5);
+        else if (g.id === 's') ctx.roundRect(g.sx - 14, g.sy - 2.5, 28, 5, 2.5);
+        else ctx.roundRect(g.sx - 4, g.sy - 4, 8, 8, 2);
+        ctx.fill();
+      }
+    }
+
+    drawTankPreview(d) {
+      const ctx = this.ctx, s = this.scale;
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#00ffff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(this.ox, this.oy, d.W * s, d.H * s);
+      ctx.restore();
+      this.label(`${d.W} × ${d.H} mm`, this.ox + d.W * s - 92, this.oy + d.H * s - 8, '#00ffff');
     }
 
     withLocal(o, fn) {
@@ -228,6 +283,28 @@
           if (glow) { ctx.lineWidth = o.thickness + 3 * px; ctx.strokeStyle = glow; ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1; }
           this.arrow(ctx, px, Math.max(O.parabolaDepth(o.focal, o.aperture) - o.focal, 6) + 4, o.color);
         });
+      } else if (o.type === 'linesrc') {
+        const L = O.spanLength(o);
+        this.withLocal(o, (ctx, px) => {
+          ctx.fillStyle = o.color;
+          ctx.globalAlpha = 0.85;
+          ctx.fillRect(-1.5, -L / 2, 3, L);
+          ctx.globalAlpha = 1;
+          if (glow) {
+            ctx.strokeStyle = glow; ctx.lineWidth = 1 * px;
+            ctx.strokeRect(-5, -L / 2 - 2, 10, L + 4);
+          }
+          // Arrows along the line show the emission direction(s).
+          const n = Math.max(1, Math.min(5, Math.floor(Math.min(L, this.H * 1.2) / 60)));
+          for (let k = 0; k < n; k++) {
+            const ly = n === 1 ? 0 : (-0.4 + (0.8 * k) / (n - 1)) * Math.min(L, this.H);
+            ctx.save();
+            ctx.translate(0, ly);
+            this.arrow(ctx, px, 5, o.color);
+            if (o.emit === 'both') { ctx.rotate(Math.PI); this.arrow(ctx, px, 5, o.color); }
+            ctx.restore();
+          }
+        });
       } else if (o.type === 'array') {
         this.withLocal(o, (ctx, px) => {
           ctx.strokeStyle = o.color;
@@ -254,7 +331,7 @@
         });
       }
       const [sx, sy] = this.toScreen(o.x, o.y);
-      if (o.type !== 'array') {
+      if (o.type !== 'array' && o.type !== 'linesrc') {
         const ctx = this.ctx;
         const pulse = 0.5 + 0.5 * Math.sin(this.app.sim.time * 2 * Math.PI * Math.min(o.freq, 4));
         ctx.fillStyle = o.color;
@@ -341,7 +418,7 @@
       const ctx = this.ctx;
       const s = this.scale;
       const mm = 50;
-      const x = this.ox + 10, y = this.oy + K.H * s - 10;
+      const x = this.ox + 10, y = this.oy + this.H * s - 10;
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y); ctx.lineTo(x + mm * s, y); ctx.lineTo(x + mm * s, y - 4); ctx.stroke();

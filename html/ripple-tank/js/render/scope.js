@@ -159,7 +159,7 @@
         ctx.fillText(o.name, 10, y0 + 16);
         ctx.fillStyle = '#8b97a5';
         ctx.font = '10px ui-monospace, monospace';
-        const kindLabel = o.kind === 'source' ? (o.type === 'array' ? 'array' : o.type === 'headlight' ? 'reflector' : 'point') + ' drive' : 'receiver';
+        const kindLabel = o.kind === 'source' ? ({ array: 'array', headlight: 'reflector', linesrc: 'line', point: 'point' }[o.type]) + ' drive' : 'receiver';
         ctx.fillText(kindLabel, 10, y0 + 29);
         ctx.fillText('pk ' + peak.toFixed(3), 10, y0 + 41);
       });
