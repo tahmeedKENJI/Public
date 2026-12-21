@@ -282,7 +282,7 @@
         ctx.fillStyle = T.sub;
         ctx.font = T.subFont;
         const kindLabel = o.kind === 'source'
-          ? { array: 'array', headlight: 'reflector', linesrc: 'line', point: 'point' }[o.type] + ' drive'
+          ? { array: 'array', headlight: 'reflector', linesrc: 'line', point: 'point', laser: 'laser' }[o.type] + ' drive'
           : o.type === 'rxarray' ? `array, ${app.recorder.channelCount(o.id)} el.` : 'receiver';
         ctx.fillText(kindLabel, 10, y0 + 29);
         ctx.fillText('pk ' + peak.toFixed(3), 10, y0 + 42);

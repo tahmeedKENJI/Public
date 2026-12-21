@@ -47,6 +47,13 @@
       kind: 'source', label: 'Parabolic reflector',
       defaults: () => ({ ...SOURCE_DEFAULTS, focal: 10, aperture: 70, thickness: 3 }),
     },
+    // A narrow coherent beam: a one-sided line emitter with a Gaussian
+    // (TEM00-like) profile across it. width is the 1/e² intensity diameter;
+    // focus 'focused' curves the wavefront to converge at focusDist ahead.
+    laser: {
+      kind: 'source', label: 'Laser',
+      defaults: () => ({ ...SOURCE_DEFAULTS, freq: 30, width: 50, focus: 'collimated', focusDist: 160 }),
+    },
     receiver: { kind: 'receiver', label: 'Receiver', defaults: () => ({}) },
     // A line of receiver elements along the local y axis. display: how the
     // scope shows it ('stacked' traces or an element x time 'image').
@@ -246,6 +253,7 @@
       case 'array': return o.length / 2;
       case 'linesrc': return spanLength(o) / 2;
       case 'rxarray': return o.length / 2;
+      case 'laser': return Math.hypot(LASER_BODY, o.width);
       default: return 4;
     }
   }
@@ -345,6 +353,50 @@
     return { cells: Int32Array.from(cells), w: Float32Array.from(w) };
   }
 
+  /** Length of a laser's drawn housing behind its emitting face (mm). */
+  const LASER_BODY = 26;
+
+  /**
+   * A laser's emitter rows: the aperture split into 1-cell rows along local
+   * y at local x = off, each Gaussian across the strip and weighted by the
+   * beam profile exp(-(y/w0)²). Rows are separate so a focused beam can
+   * delay each one. Returns [{ ly, cells, w }].
+   */
+  function beamRows(sim, o, off) {
+    const { W, H } = sim;
+    const w0 = o.width / 2;
+    const half = 2 * w0; // amplitude has fallen to e^-4 here
+    const rows = new Map();
+    const br = Math.hypot(half, Math.abs(off) + 4);
+    const x0 = Math.max(1, Math.floor(o.x - br)), x1 = Math.min(W - 2, Math.ceil(o.x + br));
+    const y0 = Math.max(1, Math.floor(o.y - br)), y1 = Math.min(H - 2, Math.ceil(o.y + br));
+    const norm = 1 / Math.sqrt(2 * Math.PI);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const [lx, ly] = toLocal(o, x, y);
+        const dx = lx - off;
+        if (dx < -3 || dx > 3 || Math.abs(ly) > half) continue;
+        const v = Math.exp(-0.5 * dx * dx) * norm * Math.exp(-(ly * ly) / (w0 * w0));
+        if (v < 1e-4) continue;
+        const k = Math.round(ly);
+        if (!rows.has(k)) rows.set(k, { ly: k, cells: [], w: [] });
+        const r = rows.get(k);
+        r.cells.push(y * W + x);
+        r.w.push(v);
+      }
+    }
+    return [...rows.values()].map((r) => ({ ly: r.ly, cells: Int32Array.from(r.cells), w: Float32Array.from(r.w) }));
+  }
+
+  /** Merge emitter rows into one element's cells and weights. */
+  function mergeRows(rows) {
+    const n = rows.reduce((a, r) => a + r.cells.length, 0);
+    const cells = new Int32Array(n), w = new Float32Array(n);
+    let k = 0;
+    for (const r of rows) { cells.set(r.cells, k); w.set(r.w, k); k += r.cells.length; }
+    return { cells, w };
+  }
+
   function buildElements(sim, objects) {
     const els = [];
     for (const o of objects) {
@@ -387,6 +439,29 @@
             els.push({ ...strip(sim, o, -d, L), src: o, delay: d / K.C_CELLS, gain: -g, tone: i });
           }
         });
+      } else if (o.type === 'laser') {
+        // A one-sided line source (front strip plus an inverted strip a
+        // quarter wave behind, per tone) with a Gaussian profile. Focusing
+        // delays each row so all of them arrive at the focus together.
+        const F = o.focusDist;
+        const focused = o.focus === 'focused';
+        const front = beamRows(sim, o, 0);
+        const reach = (ly) => Math.hypot(F, ly);
+        const far = Math.max(0, ...front.map((r) => reach(r.ly)));
+        const lag = (ly) => (focused ? (far - reach(ly)) / K.C_CELLS : 0);
+        tonesOf(o).forEach((tn, i) => {
+          if (!tn.amp || !(tn.freq > 0)) return;
+          const g = LINE_GAIN * (tn.freq / 15);
+          const d = K.C_CELLS / tn.freq / 4;
+          const back = beamRows(sim, o, -d);
+          if (!focused) {
+            els.push({ ...mergeRows(front), src: o, delay: 0, gain: g, tone: i });
+            els.push({ ...mergeRows(back), src: o, delay: d / K.C_CELLS, gain: -g, tone: i });
+            return;
+          }
+          for (const r of front) els.push({ cells: r.cells, w: r.w, src: o, delay: lag(r.ly), gain: g, tone: i });
+          for (const r of back) els.push({ cells: r.cells, w: r.w, src: o, delay: lag(r.ly) + d / K.C_CELLS, gain: -g, tone: i });
+        });
       }
     }
     sim.elements = els;
@@ -403,7 +478,10 @@
     const rotateAt = (lx, ly = 0, offset = 0) =>
       out.push({
         lx, ly, rotate: true,
-        apply: (o, _lx, _ly, wx, wy) => { o.angle = Math.atan2(wy - o.y, wx - o.x) - offset; },
+        apply: (o, _lx, _ly, wx, wy) => {
+          const a = Math.atan2(wy - o.y, wx - o.x) - offset;
+          o.angle = Math.atan2(Math.sin(a), Math.cos(a)); // keep within ±180°
+        },
       });
     switch (o.type) {
       case 'line':
@@ -461,6 +539,13 @@
         rotateAt(Math.max(depth, o.focal) + 22);
         break;
       }
+      case 'laser':
+        for (const sgn of [1, -1]) {
+          out.push({ lx: 0, ly: (sgn * o.width) / 2, apply: (o, lx, ly) => { o.width = clamp(2 * Math.abs(ly), 6, 0.8 * Math.max(tank.W, tank.H)); } });
+        }
+        if (o.focus === 'focused') out.push({ lx: o.focusDist, ly: 0, focus: true, apply: (o, lx) => { o.focusDist = clamp(lx, 10, 1.5 * Math.max(tank.W, tank.H)); } });
+        rotateAt(-LASER_BODY - 18, 0, Math.PI);
+        break;
       case 'headlight': {
         const depth = parabolaDepth(o.focal, o.aperture);
         out.push({ lx: depth - o.focal, ly: o.aperture / 2, apply: (o, lx, ly) => { o.aperture = clamp(2 * Math.abs(ly), 10, 600); } });
@@ -484,7 +569,13 @@
       return Math.hypot(lx, ly - cy) <= tol + 2;
     }
     if (o.type === 'headlight') return Math.hypot(lx, ly) <= tol + 4 || insideLocal(o, lx, ly, tol);
+    if (o.type === 'laser') return lx >= -LASER_BODY - tol && lx <= tol + 3 && Math.abs(ly) <= laserHalfHeight(o) + tol;
     return insideLocal(o, lx, ly, tol);
+  }
+
+  /** Half-height of a laser's drawn housing. */
+  function laserHalfHeight(o) {
+    return Math.max(6, o.width / 2 + 3);
   }
 
   /** Field schema for the inspector. Size limits scale with the tank. */
@@ -513,6 +604,11 @@
       f.push({ key: 'length', label: 'Length', unit: 'mm', min: 2, max: big, step: 1 });
       f.push({ key: 'elements', label: 'Elements', min: 1, max: 150, step: 1 });
       f.push({ key: 'steer', label: 'Steering', unit: '°', min: -70, max: 70, step: 1 });
+    }
+    if (o.type === 'laser') {
+      f.push({ key: 'width', label: 'Beam width', unit: 'mm', min: 6, max: Math.round(0.8 * D), step: 1 });
+      f.push({ key: 'focus', label: 'Beam', options: [['collimated', 'Collimated'], ['focused', 'Focused']] });
+      f.push({ key: 'focusDist', label: 'Focus at', unit: 'mm', min: 10, max: big, step: 1, showIf: (o) => o.focus === 'focused' });
     }
     if (o.type === 'headlight') {
       f.push({ key: 'focal', label: 'Focal length', unit: 'mm', min: 3, max: 60, step: 1 });
@@ -560,6 +656,6 @@
   RT.objects = {
     create, clone, resetCounters, toLocal, toWorld, lensGeom, parabolaDepth,
     insideLocal, boundRadius, rasterize, buildElements, handles, hit, schema,
-    setTank, spanLength, recolor, elementPositions,
+    setTank, spanLength, recolor, elementPositions, laserHalfHeight, LASER_BODY,
   };
 })();

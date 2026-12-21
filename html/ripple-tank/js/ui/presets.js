@@ -71,6 +71,18 @@
         C('receiver', 230, H / 2),
       ],
     },
+    laser: {
+      label: 'Laser through a glass block',
+      tank: [520, 320],
+      build: (W, H) => [
+        // A tilted beam refracts into a slab (n = 1.5), bends toward the
+        // normal, and leaves parallel to where it came in, shifted sideways.
+        C('laser', 70, 245, { freq: 30, width: 50, angleDeg: -25 }),
+        C('box', 290, H / 2, { w: 110, h: 420, material: 'refractive', n: 1.5 }),
+        C('receiver', 440, 70),
+        C('rxarray', 450, 95, { length: 170, elements: 24, display: 'image', angleDeg: -25 }),
+      ],
+    },
     'phased-array': {
       label: 'Phased array (steered)',
       tank: [400, 250],

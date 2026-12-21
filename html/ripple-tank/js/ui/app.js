@@ -523,7 +523,7 @@
           this.objectChanged(this.selected);
           this.inspector.refresh();
         } else {
-          const map = { v: 'select', p: 'point', w: 'linesrc', a: 'array', h: 'headlight', r: 'receiver', y: 'rxarray', l: 'line', b: 'parabola', x: 'box', c: 'circle', n: 'lens' };
+          const map = { v: 'select', p: 'point', w: 'linesrc', a: 'array', h: 'headlight', k: 'laser', r: 'receiver', y: 'rxarray', l: 'line', b: 'parabola', x: 'box', c: 'circle', n: 'lens' };
           const t = map[e.key.toLowerCase()];
           if (t && !e.ctrlKey && !e.metaKey) this.setTool(t);
         }

@@ -385,6 +385,43 @@
             ctx.restore();
           }
         });
+      } else if (o.type === 'laser') {
+        // Housing behind the emitting face; the bright bar is the 1/e² beam width.
+        const hh = O.laserHalfHeight(o), B = O.LASER_BODY;
+        this.withLocal(o, (ctx, px) => {
+          ctx.fillStyle = T.markerHalo;
+          ctx.globalAlpha = 0.85;
+          ctx.fillRect(-B, -hh, B, 2 * hh);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = o.color;
+          ctx.lineWidth = 1.5 * px;
+          ctx.strokeRect(-B, -hh, B, 2 * hh);
+          ctx.fillStyle = o.color;
+          ctx.fillRect(-1.5, -o.width / 2, 3, o.width);
+          if (o.focus === 'focused') {
+            // Geometric rays to the focus.
+            const F = o.focusDist;
+            ctx.setLineDash([4 * px, 4 * px]);
+            ctx.globalAlpha = 0.7;
+            ctx.beginPath();
+            ctx.moveTo(0, -o.width / 2); ctx.lineTo(F, 0); ctx.lineTo(0, o.width / 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1;
+            ctx.beginPath();
+            ctx.moveTo(F - 4 * px, -4 * px); ctx.lineTo(F + 4 * px, 4 * px);
+            ctx.moveTo(F - 4 * px, 4 * px); ctx.lineTo(F + 4 * px, -4 * px);
+            ctx.stroke();
+          }
+          this.arrow(ctx, px, 5, o.color);
+          if (glow) {
+            ctx.strokeStyle = glow; ctx.lineWidth = 1 * px;
+            ctx.strokeRect(-B - 3, -hh - 3, B + 6, 2 * hh + 6);
+          }
+        });
+        const [lx, ly] = this.toScreen(...O.toWorld(o, -B, -hh));
+        this.label(o.name, lx + 2, ly - 6, o.color);
+        return;
       } else if (o.type === 'array') {
         this.withLocal(o, (ctx, px) => {
           ctx.strokeStyle = o.color;

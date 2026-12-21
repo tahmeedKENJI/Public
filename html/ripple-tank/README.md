@@ -16,7 +16,7 @@ python3 -m http.server -d html/ripple-tank 8000
 
 | Area | What you get |
 |---|---|
-| Sources | **Point**; **line source**, which gives parallel (plane) wavefronts from one side or both, over a custom length or the whole tank; **linear array** (length, element count, beam steering); and **parabolic headlight** (a point source at the focus of a reflective parabola). Each source has frequency, amplitude, phase, and either a continuous sine or a repeating pulse. Any source can also carry up to 8 extra **tones (FDM)**, each with its own frequency, amplitude and phase; it sends their sum (pulses become multi-tone bursts). |
+| Sources | **Point**; **line source**, which gives parallel (plane) wavefronts from one side or both, over a custom length or the whole tank; **linear array** (length, element count, beam steering); **parabolic headlight** (a point source at the focus of a reflective parabola); and **laser**, a narrow coherent beam with a Gaussian profile, adjustable width, and either collimated or focused at a chosen distance. Each source has frequency, amplitude, phase, and either a continuous sine or a repeating pulse. Any source can also carry up to 8 extra **tones (FDM)**, each with its own frequency, amplitude and phase; it sends their sum (pulses become multi-tone bursts). |
 | Receivers | **Receiver**: a probe that records the surface height at its position. **Receiver array**: a line of 2–64 elements, edited like the source array (length, element count, rotation). Its scope lane shows every element as **stacked traces** (wiggle plot) or as an **image** (element × time, in the wave colours), which shows wavefront tilt and interference fringes at a glance. |
 | Waveforms | A scrolling scope at the bottom with one lane per source (drive signal) and per receiver (measured signal), each showing its peak and current range. **Span** sets the time window. **Range** sets the vertical scale of receiver lanes: *auto, each lane*, *auto, shared* (one scale across all receivers, so amplitudes compare directly) or *fixed ±value* (values outside are clipped). Source lanes always auto-scale. Drag the panel's top edge to resize it. |
 | Obstacles | Shapes: **line, parabola, box, circle, lens**. Materials: **reflective** (hard wall), **opaque** (absorbing) and **refractive** (index *n* slows the wave by 1/*n*). |
@@ -26,7 +26,7 @@ python3 -m http.server -d html/ripple-tank 8000
 | Themes | **Midnight** (the original dark / cyan look) and **White & Red**: black ink on white panels, one red, square controls, sentence-case labels in Schibsted Grotesk, text at 4.5:1 contrast or better and nothing under 12 px. Pick one under *Appearance*; the browser remembers it. Each theme sets its own wave colours. |
 | Colours | Three pickers: **Peak**, **Flat** (still water) and **Trough**. The defaults are cyan / teal / black in Midnight and red / paper-white / ink in White & Red. |
 | Tank | Type the width and height (mm), drag the grips on the tank's right or bottom edge in the 2D view, or **Fit to view**, which matches the view's shape and keeps the area. The water in the overlapping region is kept, and objects outside are pulled back in. Edges are absorbing (open water) or reflective. |
-| Presets | Double slit, multi-tone (FDM) double slit, two-source interference, plane-wave refraction (Snell's law), parabolic headlight, lens focusing, parabolic mirror, steered phased array, obstacle sandbox. Each preset sets its own tank size. |
+| Presets | Double slit, multi-tone (FDM) double slit, two-source interference, plane-wave refraction (Snell's law), parabolic headlight, laser through a glass block, lens focusing, parabolic mirror, steered phased array, obstacle sandbox. Each preset sets its own tank size. |
 
 Any number of sources and receivers can be added.
 
@@ -36,7 +36,7 @@ Any number of sources and receivers can be added.
 - In Select mode, drag an object to move it. Drag the white squares to resize, the cyan dot to rotate.
 - The Properties panel edits every parameter of the selected object. Each slider has a number box: valid values apply as you type, and out-of-range values are clamped when you press Enter. Size limits scale with the tank.
 - <kbd>Del</kbd> or right-click deletes, <kbd>Q</kbd>/<kbd>E</kbd> rotate, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>Space</kbd> pauses, <kbd>Esc</kbd> deselects, and <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> switch views. <kbd>+</kbd>/<kbd>-</kbd>/<kbd>0</kbd> zoom the 2D view, and <kbd>[</kbd> <kbd>]</kbd> <kbd>\</kbd> toggle the panels.
-- Tool shortcuts: <kbd>V</kbd> select, <kbd>P</kbd> point, <kbd>W</kbd> line source, <kbd>A</kbd> array, <kbd>H</kbd> headlight, <kbd>R</kbd> receiver, <kbd>Y</kbd> receiver array, <kbd>L</kbd> line, <kbd>B</kbd> parabola, <kbd>X</kbd> box, <kbd>C</kbd> circle, <kbd>N</kbd> lens.
+- Tool shortcuts: <kbd>V</kbd> select, <kbd>P</kbd> point, <kbd>W</kbd> line source, <kbd>A</kbd> array, <kbd>H</kbd> headlight, <kbd>K</kbd> laser, <kbd>R</kbd> receiver, <kbd>Y</kbd> receiver array, <kbd>L</kbd> line, <kbd>B</kbd> parabola, <kbd>X</kbd> box, <kbd>C</kbd> circle, <kbd>N</kbd> lens.
 
 ## Physics
 
@@ -55,6 +55,9 @@ signals by about 1e-6.
 - Sources are soft (additive) Gaussian forcing, so they do not scatter waves. A linear array steers with per-element time delays, so steering also works for pulses.
 - A one-sided **line source** is a pair of driven strips a quarter wavelength apart. The rear strip is inverted and delayed by its travel time, so the two cancel toward the back (about 1% leakage) and add toward the front. The drive is scaled by frequency, so the plane wave stays at about 0.8 × amplitude across the range. A custom-length line has soft ends to reduce edge diffraction.
 - With several tones, a line source gets its own strip pair and frequency-scaled drive for each tone. A single quarter-wave spacing would cancel the forward wave at twice its frequency. Checked: a 15 + 30 Hz line gives exactly the sum of the two single-tone lines, and backward leakage stays at about 1%.
+- The **laser** is the same one-sided strip pair, weighted across its aperture by the Gaussian profile exp(−y²/w₀²), where the beam width is the 1/e² intensity diameter 2w₀. To focus, each 1 mm row of the aperture is delayed so that every row arrives at the focus together. The same works for pulses.
+- A real laser stays narrow because its beam is thousands of wavelengths wide. Here the wavelength is 7–100 mm, so the beam spreads as a Gaussian beam does, at an angle of about λ/(πw₀). It doubles in width after about 1.7 π w₀²/λ. Checked at 30 Hz with a 50 mm beam: the measured widths 57 / 74 / 96 / 120 mm at 100 / 200 / 300 / 400 mm are within 5% of Gaussian-beam theory. Use a high frequency and a wide beam to keep it narrow. Backward leakage is under 1%.
+- A focused beam's narrowest point (waist) sits a little short of the set focus when the beam is narrow compared with λF: this focal shift is real Gaussian-beam physics. Checked: an 80 mm beam focused at 200 mm narrows to a 30 mm waist near 160–180 mm, which matches theory (173 mm).
 - The display compresses the amplitude with `tanh`, so faint diffracted waves stay visible next to a strong source. The **Gain** slider sets how hard it compresses.
 
 ## Layout
