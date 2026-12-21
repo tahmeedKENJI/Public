@@ -93,6 +93,31 @@
     for (const k of Object.keys(counters)) delete counters[k];
   }
 
+  /** Naming counters and the next id, for saving the page state. */
+  function exportCounters() {
+    return { counters: { ...counters }, nextId };
+  }
+
+  function importCounters(s, objects) {
+    resetCounters();
+    if (s && s.counters) for (const [k, v] of Object.entries(s.counters)) if (Number.isFinite(v)) counters[k] = v;
+    const maxId = objects.reduce((m, o) => Math.max(m, o.id), 0);
+    nextId = Math.max(nextId, maxId + 1, (s && s.nextId) || 0);
+  }
+
+  /** Rebuild a saved object: defaults first, so older saves gain new fields. */
+  function restore(saved) {
+    if (!saved || !TYPES[saved.type]) return null;
+    const { type, x, y, ...rest } = saved;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    const keep = nextId;
+    const o = create(type, x, y, rest);
+    if (!Number.isFinite(o.id)) o.id = keep;
+    o.kind = TYPES[type].kind;
+    if (o.kind !== 'obstacle') o.color = paletteColor(o);
+    return o;
+  }
+
   function assignName(o) {
     const k = nextCount(o);
     if (o.kind === 'source' || o.kind === 'receiver') {
@@ -657,5 +682,6 @@
     create, clone, resetCounters, toLocal, toWorld, lensGeom, parabolaDepth,
     insideLocal, boundRadius, rasterize, buildElements, handles, hit, schema,
     setTank, spanLength, recolor, elementPositions, laserHalfHeight, LASER_BODY,
+    exportCounters, importCounters, restore,
   };
 })();

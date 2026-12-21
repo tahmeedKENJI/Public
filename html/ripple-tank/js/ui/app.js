@@ -21,6 +21,8 @@
       this.scopeRange = 'auto'; // receivers' vertical range: 'auto' (each lane), 'shared' or 'fixed'
       this.scopeFixed = 0.5;    // ± value used when the range is fixed
       this.view = '2d';
+      const saved = this.readSaved();
+      if (saved) this.applySavedSettings(saved);
       let savedTheme = 'midnight';
       try { savedTheme = localStorage.getItem('rt.theme') || savedTheme; } catch (e) { /* ignore */ }
       RT.applyTheme(savedTheme);
@@ -43,8 +45,13 @@
       window.addEventListener('resize', () => this.resize());
       if (!this.r3d.ok) $('#view3d').classList.add('no-gl');
 
-      this.loadPreset('double-slit');
-      this.setView('2d');
+      if (!(saved && this.restoreScene(saved))) this.loadPreset('double-slit');
+      this.setView(saved && ['2d', '3d', 'split'].includes(saved.view) ? saved.view : '2d');
+      if (saved && saved.running === false) this.setRunning(false);
+      this.lastSaved = this.snapshot();
+      this.saveTimer = 0;
+      window.addEventListener('pagehide', () => this.save());
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
       this.frame = this.frame.bind(this);
       requestAnimationFrame(this.frame);
     }
@@ -162,6 +169,71 @@
       this.resetWaves();
     }
 
+    // ------------------------------------------------------- page state
+    // The tank (objects, size) and settings are kept in localStorage so a
+    // refresh comes back to the same layout. The waves themselves restart.
+
+    snapshot() {
+      const objects = this.objects.map((o) => {
+        const { color, start, ...rest } = o; // colour follows the theme; start resets
+        return rest;
+      });
+      return JSON.stringify({
+        v: 1,
+        tank: [this.sim.W, this.sim.H],
+        objects,
+        names: O.exportCounters(),
+        speed: this.speed, gain: this.gain, edges: this.sim.edges,
+        scopeSpan: this.scopeSpan, scopeRange: this.scopeRange, scopeFixed: this.scopeFixed,
+        colors: this.colors, view: this.view, running: this.running,
+      });
+    }
+
+    save() {
+      const s = this.snapshot();
+      if (s === this.lastSaved) return;
+      try { localStorage.setItem('rt.scene', s); this.lastSaved = s; } catch (e) { /* full or blocked: skip */ }
+    }
+
+    readSaved() {
+      try {
+        const s = JSON.parse(localStorage.getItem('rt.scene') || 'null');
+        return s && s.v === 1 ? s : null;
+      } catch (e) { return null; }
+    }
+
+    /** Settings read by the toolbar when it binds, so apply them first. */
+    applySavedSettings(s) {
+      const num = (v, lo, hi, d) => (Number.isFinite(v) ? RT.clamp(v, lo, hi) : d);
+      this.speed = num(s.speed, K.SPEED_MIN, K.SPEED_MAX, this.speed);
+      this.gain = num(s.gain, 0.3, 10, this.gain);
+      if ([0.25, 0.5, 1, 2, 4, 6].includes(s.scopeSpan)) this.scopeSpan = s.scopeSpan;
+      if (['auto', 'shared', 'fixed'].includes(s.scopeRange)) this.scopeRange = s.scopeRange;
+      if (Number.isFinite(s.scopeFixed) && s.scopeFixed > 0) this.scopeFixed = s.scopeFixed;
+      if (s.edges === 'absorb' || s.edges === 'reflect') this.sim.edges = s.edges;
+    }
+
+    /** Rebuild the saved tank. Returns false if there is nothing usable. */
+    restoreScene(s) {
+      if (!Array.isArray(s.objects) || !Array.isArray(s.tank)) return false;
+      try {
+        this.clearAll();
+        this.resizeTank(+s.tank[0] || K.W, +s.tank[1] || K.H);
+        const objs = s.objects.map((o) => O.restore(o)).filter(Boolean);
+        O.importCounters(s.names, objs);
+        for (const o of objs) this.add(o);
+        this.select(null);
+        this.resetWaves();
+        $('#edges').value = this.sim.edges;
+        if (s.colors && s.colors.peak) this.setColors(s.colors);
+        return true;
+      } catch (e) {
+        console.warn('Could not restore the saved tank', e);
+        this.clearAll();
+        return false;
+      }
+    }
+
     // ------------------------------------------------------------- loop
 
     rebuild() {
@@ -199,6 +271,7 @@
       if (this.view !== '2d') this.r3d.draw();
       this.scope.draw();
       $('#clock').textContent = `t = ${this.sim.time.toFixed(2)} s`;
+      if ((this.saveTimer += dt) > 1) { this.saveTimer = 0; this.save(); }
       requestAnimationFrame(this.frame);
     }
 
